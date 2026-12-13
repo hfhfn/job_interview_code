@@ -1,0 +1,63 @@
+# Environment & Secrets
+.env
+.env.local
+.env.production
+*.env
+!example.env
+
+# Local models (downloaded separately)
+models/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+*.whl
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/
+
+# Local Docker data volumes (bind mounts under ./.data)
+/.data/
+
+# Logs
+*.log
+logs/
+
+# Frontend
+frontend/node_modules/
+frontend/.env.local
+frontend/.vite/
+
+# Test
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Milvus
+milvus_data/
+
+# Temporary files
+*.tmp
+*.bak

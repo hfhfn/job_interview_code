@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Review · 技术架构顾问</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f6f8;
+      color: #1f2329;
+    }
+    .app { display: flex; height: 100vh; }
+
+    /* ---------- 侧边栏 ---------- */
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      background: #fff;
+      border-right: 1px solid #e5e7eb;
+      overflow-y: auto;
+    }
+    .brand { font-size: 18px; font-weight: 700; }
+    .brand small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: #6b7280; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #6b7280; }
+    input, textarea {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #fff;
+      color: inherit;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: #2563eb; }
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      background: #eef2ff;
+      color: #374151;
+    }
+    button:hover { background: #e0e7ff; }
+    button.primary { background: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; align-items: center; }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+    }
+    .section-title button { padding: 4px 8px; font-size: 12px; }
+    .memory-list { display: flex; flex-direction: column; gap: 8px; }
+    .memory-item {
+      padding: 8px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: #fafafa;
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .memory-item .meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 6px;
+      color: #6b7280;
+    }
+    .badge {
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #4338ca;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .memory-item .del { padding: 2px 4px; background: none; color: #dc2626; font-size: 12px; }
+    .memory-item .del:hover { background: #fee2e2; }
+    .empty { padding: 12px 0; color: #9ca3af; font-size: 12px; text-align: center; }
+
+    /* ---------- 主区域 ---------- */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      background: #fff;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 13px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+    .dot.ok { background: #16a34a; }
+    .dot.err { background: #dc2626; }
+    .api-base { margin-left: auto; color: #9ca3af; font-size: 12px; }
+    .messages {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .msg {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: #fff; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+    .msg.error { align-self: flex-start; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .msg .meta { margin-top: 8px; font-size: 11px; color: #6b7280; }
+    .msg .meta .trace { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+
+    /* ---------- Markdown 渲染 ---------- */
+    .msg.markdown { white-space: normal; }
+    .msg.markdown > :first-child { margin-top: 0; }
+    .msg.markdown > :last-child { margin-bottom: 0; }
+    .msg.markdown h1, .msg.markdown h2, .msg.markdown h3, .msg.markdown h4 {
+      margin: 14px 0 6px;
+      line-height: 1.35;
+    }
+    .msg.markdown h1 { font-size: 19px; }
+    .msg.markdown h2 { font-size: 17px; }
+    .msg.markdown h3 { font-size: 15px; }
+    .msg.markdown h4 { font-size: 14px; }
+    .msg.markdown p { margin: 8px 0; }
+    .msg.markdown ul, .msg.markdown ol { margin: 8px 0; padding-left: 22px; }
+    .msg.markdown li { margin: 3px 0; }
+    .msg.markdown code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #f1f5f9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+    }
+    .msg.markdown pre {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+    .msg.markdown pre code { padding: 0; background: none; color: inherit; }
+    .msg.markdown table {
+      display: block;
+      max-width: 100%;
+      margin: 10px 0;
+      border-collapse: collapse;
+      overflow-x: auto;
+    }
+    .msg.markdown th, .msg.markdown td { padding: 5px 9px; border: 1px solid #e5e7eb; font-size: 13px; }
+    .msg.markdown th { background: #f9fafb; text-align: left; }
+    .msg.markdown blockquote { margin: 10px 0; padding: 4px 10px; border-left: 3px solid #d1d5db; color: #4b5563; }
+    .msg.markdown a { color: #2563eb; }
+    .msg.markdown hr { margin: 12px 0; border: 0; border-top: 1px solid #e5e7eb; }
+
+    /* ---------- 演示用例 ---------- */
+    .demos {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 20px 0;
+      background: #fff;
+      border-top: 1px solid #e5e7eb;
+    }
+    .demos-label { margin-right: 2px; font-size: 12px; color: #6b7280; }
+    .demo-chip {
+      padding: 5px 10px;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 12px;
+    }
+    .demo-chip:hover { background: #dbeafe; }
+
+    .composer { display: flex; gap: 10px; padding: 12px 20px 6px; background: #fff; }
+    .composer textarea { flex: 1; resize: none; min-height: 48px; max-height: 160px; }
+    .hint { padding: 0 20px 12px; background: #fff; color: #9ca3af; font-size: 12px; }
+
+    @media (max-width: 760px) {
+      .sidebar { width: 220px; }
+      .msg { max-width: 92%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">Agent Review<small>LangGraph 技术架构顾问</small></div>
+
+      <label>用户 ID（长期记忆隔离）
+        <input id="userId" autocomplete="off" />
+      </label>
+      <label>会话 ID（短期上下文隔离）
+        <input id="threadId" autocomplete="off" />
+      </label>
+      <div class="row">
+        <button id="newThread" class="row" style="flex:1">＋ 新建会话</button>
+      </div>
+
+      <div class="section-title">
+        <span>长期记忆</span>
+        <button id="refreshMemories">刷新</button>
+      </div>
+      <input id="memoryQuery" placeholder="语义检索记忆，回车搜索" autocomplete="off" />
+      <div id="memoryList" class="memory-list">
+        <div class="empty">暂无记忆</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">正在检查后端连接…</span>
+        <span id="apiBase" class="api-base"></span>
+      </header>
+
+      <div id="messages" class="messages"></div>
+
+      <div class="demos">
+        <span class="demos-label">演示用例（点击填入输入框）</span>
+        <button class="demo-chip" data-text="记住，我所有的后端项目都强制使用 Python 3.12、FastAPI 和 PostgreSQL，不要给我推荐 Java 方案。">① 记住技术偏好</button>
+        <button class="demo-chip" data-text="帮我设计一个高并发订单系统的技术选型，顺便查一下 billing-worker 的健康状态。">② 记忆召回 + 工具调用</button>
+        <button class="demo-chip" data-text="帮我整体检查一下 auth-service、rag-pipeline 和 billing-worker 的健康状况，并给出处置建议。">③ 服务健康巡检</button>
+        <button class="demo-chip" data-text="再记住一条：前端统一使用 React + TypeScript，状态管理用 Zustand。">④ 追加前端偏好</button>
+        <button class="demo-chip" data-text="基于我的技术栈，设计一个日活百万的电商系统架构，重点讲缓存和库存扣减方案。">⑤ 高并发架构设计</button>
+      </div>
+
+      <form id="chatForm" class="composer">
+        <textarea id="messageInput" rows="2" placeholder="输入消息，Enter 发送，Shift + Enter 换行"></textarea>
+        <button id="sendBtn" class="primary" type="submit">发送</button>
+      </form>
+      <div class="hint">演示流程：点击 ① 发送 → 点「新建会话」→ 点击 ② 发送，即可展示跨会话长期记忆召回与工具调用。</div>
+    </main>
+  </div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script>
+    // 同源部署（FastAPI 在 8000 端口托管本页面）时使用相对路径；
+    // 独立静态服务器（如 5173 端口）调试时自动指向本地后端。
+    const API_BASE = window.location.port === "8000" ? "" : "http://localhost:8000";
+    const $ = (id) => document.getElementById(id);
+
+    const state = {
+      userId: localStorage.getItem("agent_user_id") || "u_1001",
+      threadId: localStorage.getItem("agent_thread_id") || newThreadId(),
+      sending: false,
+    };
+
+    function newThreadId() {
+      return "session_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function persist() {
+      localStorage.setItem("agent_user_id", state.userId);
+      localStorage.setItem("agent_thread_id", state.threadId);
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(API_BASE + path, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    // ---------- 服务状态 ----------
+    async function checkHealth() {
+      try {
+        await api("/api/v1/health");
+        $("statusDot").className = "dot ok";
+        $("statusText").textContent = "后端服务正常";
+      } catch (err) {
+        $("statusDot").className = "dot err";
+        $("statusText").textContent = "无法连接后端：" + err.message;
+      }
+    }
+
+    // ---------- 消息渲染 ----------
+    function renderMarkdown(text) {
+      if (window.marked && window.DOMPurify && typeof window.DOMPurify.sanitize === "function") {
+        return window.DOMPurify.sanitize(
+          window.marked.parse(text, { gfm: true, breaks: true }),
+        );
+      }
+      // 兜底：Markdown 库加载失败时按纯文本展示
+      const fallback = document.createElement("div");
+      fallback.textContent = text;
+      return fallback.innerHTML;
+    }
+
+    function setMarkdown(el, text) {
+      el.innerHTML = renderMarkdown(text);
+      el.querySelectorAll("a").forEach((link) => {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      });
+    }
+
+    function appendMessage(role, text, markdown = false) {
+      const el = document.createElement("div");
+      el.className = "msg " + role + (markdown ? " markdown" : "");
+      if (markdown) {
+        setMarkdown(el, text);
+      } else {
+        el.textContent = text;
+      }
+      $("messages").appendChild(el);
+      el.scrollIntoView({ behavior: "smooth", block: "end" });
+      return el;
+    }
+
+    function attachMeta(el, data) {
+      const memories = data.recalled_memories || [];
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const parts = [];
+      if (memories.length) parts.push("召回记忆 " + memories.length + " 条：" + memories.join("；"));
+      if (data.trace_id) parts.push("trace: " + data.trace_id);
+      if (!parts.length) return;
+      parts.forEach((text, index) => {
+        if (index > 0) meta.appendChild(document.createTextNode(" · "));
+        const span = document.createElement("span");
+        if (text.startsWith("trace: ")) span.className = "trace";
+        span.textContent = text;
+        meta.appendChild(span);
+      });
+      el.appendChild(meta);
+      el.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    // ---------- 对话 ----------
+    async function sendMessage(message) {
+      if (state.sending) return;
+      state.sending = true;
+      $("sendBtn").disabled = true;
+
+      appendMessage("user", message);
+      $("messageInput").value = "";
+      const pending = appendMessage("assistant", "正在思考…", true);
+
+      try {
+        const data = await api("/api/v1/chat", {
+          method: "POST",
+          body: JSON.stringify({
+            user_id: state.userId,
+            thread_id: state.threadId,
+            message,
+          }),
+        });
+        setMarkdown(pending, data.reply);
+        attachMeta(pending, data);
+        loadMemories();
+      } catch (err) {
+        pending.className = "msg error";
+        pending.textContent = "请求失败：" + err.message;
+      } finally {
+        state.sending = false;
+        $("sendBtn").disabled = false;
+        $("messageInput").focus();
+      }
+    }
+
+    // ---------- 长期记忆 ----------
+    async function loadMemories() {
+      const query = $("memoryQuery").value.trim();
+      const path = "/api/v1/memories/" + encodeURIComponent(state.userId)
+        + (query ? "?query=" + encodeURIComponent(query) : "");
+      try {
+        const items = await api(path);
+        renderMemories(items);
+      } catch (err) {
+        renderMemoryError("加载记忆失败：" + err.message);
+      }
+    }
+
+    function renderMemoryError(text) {
+      const list = $("memoryList");
+      list.textContent = "";
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = text;
+      list.appendChild(empty);
+    }
+
+    function renderMemories(items) {
+      const list = $("memoryList");
+      list.textContent = "";
+      if (!items.length) {
+        renderMemoryError("暂无记忆");
+        return;
+      }
+      items.forEach((item) => {
+        const value = item.value || {};
+        const box = document.createElement("div");
+        box.className = "memory-item";
+
+        const content = document.createElement("div");
+        content.textContent = value.content || JSON.stringify(value);
+        box.appendChild(content);
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = value.category || "other";
+        meta.appendChild(badge);
+
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "删除";
+        del.addEventListener("click", () => deleteMemory(item.key));
+        meta.appendChild(del);
+
+        box.appendChild(meta);
+        list.appendChild(box);
+      });
+    }
+
+    async function deleteMemory(key) {
+      if (!confirm("确定删除这条长期记忆？")) return;
+      try {
+        await api(
+          "/api/v1/memories/" + encodeURIComponent(state.userId) + "/" + encodeURIComponent(key),
+          { method: "DELETE" },
+        );
+        loadMemories();
+      } catch (err) {
+        alert("删除失败：" + err.message);
+      }
+    }
+
+    // ---------- 初始化 ----------
+    function init() {
+      $("userId").value = state.userId;
+      $("threadId").value = state.threadId;
+      $("apiBase").textContent = "API: " + (API_BASE || window.location.origin);
+
+      $("userId").addEventListener("change", () => {
+        state.userId = $("userId").value.trim() || "anonymous";
+        persist();
+        loadMemories();
+      });
+
+      $("threadId").addEventListener("change", () => {
+        state.threadId = $("threadId").value.trim() || newThreadId();
+        $("threadId").value = state.threadId;
+        persist();
+      });
+
+      $("newThread").addEventListener("click", () => {
+        state.threadId = newThreadId();
+        $("threadId").value = state.threadId;
+        persist();
+        $("messages").textContent = "";
+        appendMessage("assistant", "已开启新会话。此前沉淀的长期记忆仍会在新会话中自动召回。");
+      });
+
+      $("chatForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        sendMessage($("messageInput").value.trim());
+      });
+
+      $("messageInput").addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage($("messageInput").value.trim());
+        }
+      });
+
+      $("refreshMemories").addEventListener("click", loadMemories);
+      $("memoryQuery").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") loadMemories();
+      });
+
+      // 演示用例：点击后把完整问题填入输入框，回车即可发送
+      document.querySelectorAll(".demo-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          $("messageInput").value = chip.dataset.text || "";
+          $("messageInput").focus();
+        });
+      });
+
+      appendMessage(
+        "assistant",
+        "你好，我是你的技术架构顾问。可以告诉我你的技术栈偏好、项目约束，或让我查询微服务健康状况。",
+      );
+      checkHealth();
+      loadMemories();
+      setInterval(checkHealth, 15000);
+      $("messageInput").focus();
+    }
+
+    init();
+  </script>
+</body>
+</html>

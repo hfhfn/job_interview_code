@@ -1,0 +1,250 @@
+# LangGraph Enterprise Agent MVP
+
+一个基于 **LangGraph + FastAPI + PostgreSQL (`pgvector`) + Langfuse** 构建的企业级 AI Agent 最小可行性架构（MVP）。
+
+本项目实现了一个**具备跨会话长期记忆与工具调用能力的个人技术顾问机器人**，采用 **DeepSeek** 作为推理大模型、本地 **Ollama (`bge-m3`)** 作为语义向量嵌入模型，打通了从“对话状态持久化”、“语义化长期记忆沉淀与召回”到“全链路可观测性追踪”的完整工程闭环。
+
+---
+
+## 核心功能
+
+* **双层记忆体系（短期状态 + 长期画像）**
+  * **短期对话持久化**：基于 `AsyncPostgresSaver` 与 `thread_id` 自动保存多轮对话状态，支持服务重启后的断点续聊。
+  * **跨会话长期记忆**：基于 `AsyncPostgresStore`（依托 PostgreSQL `pgvector` 向量检索）按 `user_id` 隔离存储用户偏好与架构约束；支持新会话自动语义召回与旁路自动提炼写入。
+* **工具调用与多步推理（ReAct 闭环）**
+  * 内置模拟微服务健康检查工具（`query_service_health`），Agent 可根据用户意图自主决定直接回答或触发工具查询后汇总结果。
+* **全链路可观测性（Langfuse v4）**
+  * 集成 `langfuse.langchain.CallbackHandler`，自动记录每次请求的节点执行拓扑（`recall -> agent -> tools -> memorize`）、LLM 输入输出、工具调用详情、耗时及 Token 消耗，并关联 `user_id` 与 `session_id`。
+* **记忆可观测与运维管理接口**
+  * 提供独立的 RESTful 接口，支持按用户查询/语义检索已沉淀的长期记忆，以及删除过期或错误的记忆条目。
+
+---
+
+## 系统架构与工作流
+
+    [Client / FastAPI]
+           │  (user_id, thread_id, message)
+           ▼
+    ┌─────────────────────────────────────────────────────────────┐
+    │ LangGraph Workflow (Checkpointer: AsyncPostgresSaver)       │
+    │                                                             │
+    │  START ──► [recall] ──► [agent] ──(tool_calls?)──► [tools]  │
+    │               │            │                          │     │
+    │               │            │ (no tool calls)          │     │
+    │               │            ▼                          │     │
+    │               │        [memorize] ◄───────────────────┘     │
+    │               │            │                                │
+    │               ▼            ▼                                │
+    │     (pgvector Search)  (pgvector Upsert)                    │
+    │     AsyncPostgresStore ("memories", user_id)                │
+    └─────────────────────────────────────────────────────────────┘
+           │
+           └──► [Langfuse CallbackHandler] ──► Langfuse UI (:3000)
+
+---
+
+## 目录结构
+
+    agent-review/
+    ├── docker-compose.yml        # PostgreSQL (pgvector) + Langfuse 容器编排
+    ├── .env.example              # 环境变量配置模板
+    ├── pyproject.toml            # Python 依赖声明 (Python >= 3.12)
+    ├── README.md                 # 项目说明与使用文档
+    ├── app/
+    │   ├── __init__.py
+    │   ├── config.py             # Pydantic Settings 配置管理
+    │   ├── graph.py              # LangGraph 状态定义、工具与记忆编排
+    │   └── main.py               # FastAPI 生命周期、连接池管理与 API 路由
+    └── frontend/
+        ├── index.html            # 单页前端（对话 + 长期记忆管理）
+        └── vendor/               # 本地化的 marked / DOMPurify（Markdown 渲染）
+
+---
+
+## 快速开始
+
+### 1. 环境准备
+
+* Docker & Docker Compose
+* Python `>= 3.12`
+* 包管理工具推荐 `uv`（也可使用标准 `pip`）
+* 可用的 **DeepSeek API Key**
+* 本地安装 **Ollama** 并拉取 `bge-m3` 向量模型：
+
+    ollama pull bge-m3
+
+### 2. 启动基础服务（PostgreSQL & Langfuse v4）
+
+在项目根目录下执行：
+
+    docker compose up -d
+
+该命令会启动：
+* **PostgreSQL 16 (`pgvector`)**：监听 `localhost:5432`，应用库为 `agent_db`；同时自动创建 Langfuse v4 使用的 `langfuse_v4` 库，并删除不再需要的旧版 `langfuse_db`。
+* **ClickHouse / Redis / MinIO**：Langfuse v4 的事件存储、队列与对象存储。
+* **Langfuse Web + Worker**：Web UI 监听 `http://localhost:3000`，Worker 异步处理追踪数据。
+
+所有持久化数据通过 bind mount 存放在项目内 `.data/` 目录（已加入 `.gitignore`），`docker compose down -v` 不会删除这些数据。
+
+首次启动需要执行 PostgreSQL 与 ClickHouse 迁移，约 1–3 分钟。查看状态：
+
+    docker compose ps
+
+> **从旧版 v2 升级**：如果本机已有旧的 `langfuse/langfuse:2` 容器占用 3000 端口，先移除它；旧版 `langfuse_db` 会在 `langfuse-db-init` 中被删除：
+>
+>    `docker rm -f agent_langfuse`
+>    `docker compose up -d --remove-orphans`
+
+### 3. 配置 API Key 与环境变量
+
+1. 复制环境变量模板并填写配置：
+
+    cp .env.example .env
+
+2. Langfuse v4 首次启动时会根据 `.env` 中的 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` 自动创建组织、项目与 API Key（`LANGFUSE_INIT_*`），无需在 UI 中手工创建。默认管理员账号：
+   * 邮箱：`admin@agent-review.local`
+   * 密码：`agent-review-local`
+
+   （可在 `docker-compose.yml` 的 `LANGFUSE_INIT_*` 中修改，仅在首次初始化时生效。）
+
+3. 编辑 `.env` 文件：
+
+    ```text
+    # LLM 配置（DeepSeek）
+    LLM_API_KEY=sk-your-deepseek-api-key
+    LLM_BASE_URL=https://api.deepseek.com
+    CHAT_MODEL=deepseek-chat
+    
+    # 本地 Ollama Embedding 配置（bge-m3 默认 1024 维）
+    OLLAMA_BASE_URL=http://localhost:11434
+    EMBEDDING_MODEL=bge-m3
+    EMBEDDING_DIMS=1024
+    
+    # PostgreSQL 连接串
+    DATABASE_URL=postgresql://postgres:postgres_password@localhost:5432/agent_db
+    
+    # Langfuse 密钥
+    LANGFUSE_PUBLIC_KEY=pk-lf-xxxxxxxx
+    LANGFUSE_SECRET_KEY=sk-lf-xxxxxxxx
+    LANGFUSE_HOST=http://localhost:3000
+    ```
+
+> **注意**：`bge-m3` 的输出向量维度为 `1024`。如果切换为其他 Embedding 模型，请同步修改 `EMBEDDING_DIMS` 为对应维度，并确保在首次建表前完成配置。
+
+### 4. 安装依赖并启动 FastAPI 服务
+
+确保 `pyproject.toml` 中已包含 `langchain-ollama>=0.2.0`，然后创建虚拟环境并启动：
+
+    # 创建并激活虚拟环境
+    uv venv
+    source .venv/bin/activate  # Windows: .venv\Scripts\activate
+    
+    # 安装项目依赖
+    uv pip install -e .
+    
+    # 启动服务（首次启动会自动在 PostgreSQL 中创建 checkpoints 与 store 向量表）
+    uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+服务启动后，可访问 `http://localhost:8000/docs` 查看自动生成的 Swagger API 文档。
+
+### 5. 启动前端
+
+前端为静态页面 `frontend`（入口 `index.html`，本地 Markdown 依赖位于 `vendor/`），无需 Node.js 或额外构建步骤，提供以下两种运行方式。
+
+**方式 A：随后端同源访问（推荐）**
+
+后端已通过 `StaticFiles` 托管前端，启动 FastAPI 后直接用浏览器打开：
+
+    http://localhost:8000/
+
+无需再启动任何前端进程，前端与 API 同源，不存在跨域问题。
+
+**方式 B：分离静态服务器（便于前端独立调试）**
+
+    python -m http.server 5173 --directory frontend
+
+然后访问 `http://localhost:5173/`。页面会自动把 API 地址指向 `http://localhost:8000`，此时属于跨域请求，后端 CORS 已默认放行以下来源：
+
+* `http://localhost:8000` / `http://127.0.0.1:8000`
+* `http://localhost:5173` / `http://127.0.0.1:5173`
+
+若前端换到其他端口或部署域名，请修改 `app/config.py` 中的 `cors_origins`（或通过环境变量 `CORS_ORIGINS`，逗号分隔）并重启后端。
+
+**页面功能**
+
+* 顶部状态灯通过 `GET /api/v1/health` 每 15 秒探活，显示后端连接状态。
+* 左侧可设置 `用户 ID`（长期记忆隔离）与 `会话 ID`（短期上下文隔离），点击「新建会话」会生成新的 `thread_id`。
+* 主区域与 Agent 对话，AI 回复按 Markdown 渲染（标题、列表、表格、代码块等），回复下方会展示本次召回的长期记忆条数与 Langfuse `trace_id`。
+* 输入框上方提供一组演示用例，点击即可把完整问题填入输入框，回车发送，便于现场演示。
+* 左侧「长期记忆」面板支持查看、语义检索和删除当前用户已沉淀的记忆。
+
+> Markdown 渲染使用本地 `frontend/vendor/` 下的 marked 与 DOMPurify，无外网 CDN 依赖；所有渲染结果均经 DOMPurify 消毒。
+
+> 前端默认使用 `u_1001` 作为初始用户 ID；两个方式下均无需登录，便于本地联调。
+
+---
+
+## 接口说明与测试验证
+
+> 前端主要使用以下接口。`GET /api/v1/health` 用于页面探活，返回 `{"status": "ok", "version": "1.0.0"}`。
+
+### 1. 发送对话消息 `POST /api/v1/chat`
+
+#### 第一步：在会话 1 中告知技术偏好（触发长期记忆沉淀）
+
+    curl -X POST "http://localhost:8000/api/v1/chat" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "user_id": "u_1001",
+        "thread_id": "session_01",
+        "message": "记住，我所有的后端项目都强制使用 Python 3.12、FastAPI 和 PostgreSQL，不要给我推荐 Java 方案。"
+      }'
+
+#### 第二步：开启全新会话 2 验证跨会话记忆召回与工具调用
+
+    curl -X POST "http://localhost:8000/api/v1/chat" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "user_id": "u_1001",
+        "thread_id": "session_02",
+        "message": "帮我设计一个高并发订单系统的技术选型，顺便查一下 billing-worker 的健康状态。"
+      }'
+
+预期返回效果：
+* 响应体中的 `recalled_memories` 会召回刚才记录的 Python + FastAPI + PostgreSQL 偏好。
+* 回复内容会遵循该技术栈约束进行架构选型，同时调用 `query_service_health` 工具反馈 `billing-worker` 的当前状态（`Degraded`）。
+* 打开 `http://localhost:3000` 可在 **Tracing** 页面中查看本次请求的完整执行链路。
+
+### 2. 查询用户长期记忆 `GET /api/v1/memories/{user_id}`
+
+支持查看全部记忆，或通过 `query` 参数进行向量语义检索：
+
+    # 查看用户 u_1001 的所有长期记忆
+    curl "http://localhost:8000/api/v1/memories/u_1001"
+    
+    # 按语义检索相关记忆
+    curl "http://localhost:8000/api/v1/memories/u_1001?query=后端技术栈"
+
+### 3. 删除指定长期记忆 `DELETE /api/v1/memories/{user_id}/{memory_key}`
+
+当记录了错误或过时的偏好时，可通过接口返回的 `key` 进行删除：
+
+    curl -X DELETE "http://localhost:8000/api/v1/memories/u_1001/<memory_key>"
+
+---
+
+## 常见问题排查
+
+* **Langfuse 导入报错 (`Cannot find reference 'callback' in 'langfuse'`)**
+  * 请使用 `from langfuse.langchain import CallbackHandler` 导入。`langfuse >= 5.0` 的 `CallbackHandler()` 不再接受 `secret_key` / `user_id` 等构造参数，密钥通过 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` 环境变量注入（代码已自动同步本地配置），用户与会话信息通过 `config["metadata"]` 中的 `langfuse_user_id` 与 `langfuse_session_id` 传递。
+* **Tracing 页面为空 / 上报无效**
+  * `langfuse` Python SDK 5.x 只通过 OpenTelemetry（`/api/public/otel/v1/traces`）上报，**服务端必须是 v3+**。旧版 v2 服务端没有该接口（返回 404），追踪会被静默丢弃，且 SDK 无法解析 v2 的 API 响应。本项目已升级为 Langfuse v4，请确认 `docker compose ps` 中 `langfuse-web` / `langfuse-worker` / `clickhouse` / `redis` / `minio` 均正常运行。
+  * 确认 `.env` 中的 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` 是当前 v4 项目实际的 Key；若首次启动后修改过 `.env`，重建 Langfuse 数据卷或通过 UI 重新生成 Key。
+* **Chat 接口返回 500 / Embedding 404**
+  * 语义嵌入使用本地 Ollama 的 `bge-m3`，请确认 Ollama 已启动（`http://localhost:11434`）且已执行 `ollama pull bge-m3`。注意 Embedding 走 `OLLAMA_BASE_URL`，不要指向 DeepSeek 接口。
+* **前端接口请求被浏览器拦截（CORS）**
+  * 同源方式（`http://localhost:8000/`）托管前端不会触发跨域；分离部署时请确认前端地址已加入 `app/config.py` 的 `cors_origins`（或环境变量 `CORS_ORIGINS`）。
+* **Docker Compose 初始化容器 `langfuse-db-init` 退出报错 (`exit 1`)**
+  * 请检查 `langfuse-db-init` 服务是否配置了 `pg_isready` 循环等待及 `CREATE DATABASE langfuse_db;` 判断脚本；如修改过数据库密码，需执行 `docker compose down -v` 清理旧数据卷后重启。
+* **更改 Embedding 模型维度后向量写入/检索报错**
+  * `AsyncPostgresStore` 在首次执行 `await store.setup()` 时会按 `EMBEDDING_DIMS` 固定创建向量列。若从 `1536` 维切换至 `bge-m3` 的 `1024` 维，需在测试环境中清理旧的 `store` 相关数据表后重启服务重建索引。

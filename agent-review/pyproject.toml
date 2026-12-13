@@ -1,0 +1,18 @@
+[project]
+name = "agent-review"
+version = "0.1.0"
+description = "Agent Review"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "langgraph",
+    "langgraph-checkpoint-postgres",
+    "langchain-core",
+    "langchain-openai",
+    "psycopg[binary,pool]",
+    "langfuse>=5,<6",
+    "langchain-ollama",
+]

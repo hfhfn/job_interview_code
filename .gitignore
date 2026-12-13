@@ -1,0 +1,60 @@
+# Environment & Secrets
+.env
+.env.local
+.env.production
+*.env
+!example.env
+!*.example.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+*.whl
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# IDE
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/
+/.data/
+
+# Logs
+*.log
+logs/
+
+# Frontend
+node_modules/
+frontend/.env.local
+frontend/.vite/
+
+# Test
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Milvus
+milvus_data/
+
+# Temporary files
+*.tmp
+*.bak
