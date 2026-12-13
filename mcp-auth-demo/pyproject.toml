@@ -1,0 +1,19 @@
+[project]
+name = "mcp-auth-demo"
+version = "0.1.0"
+description = "MCP 工具调用权限验证演示（JWT + RBAC + 审批）"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp==2.3.0",
+    "PyJWT==2.15.1",
+    "pydantic==2.14.4",
+    "httpx2==2.18.1",
+    "uvicorn==0.56.0",
+    "starlette==1.10.0",
+    "python-multipart==0.0.34",
+    "sse-starlette==3.7.1",
+    "cryptography==51.0.1",
+]
+
+[tool.uv]
+package = false

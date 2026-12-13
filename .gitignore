@@ -55,6 +55,12 @@ htmlcov/
 # Milvus
 milvus_data/
 
+# Local databases (rebuild with `uv run python db.py`)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # Temporary files
 *.tmp
 *.bak

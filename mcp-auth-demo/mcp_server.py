@@ -36,4 +36,5 @@ async def scale_deployment(deployment: str, replicas: int, ctx: Context) -> str:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http", host="127.0.0.1", port=8000)
+    # 8100：避开 agent-review 使用的 8000
+    mcp.run(transport="streamable-http", host="127.0.0.1", port=8100)

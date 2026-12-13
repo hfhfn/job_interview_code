@@ -16,3 +16,6 @@ dependencies = [
     "langfuse>=5,<6",
     "langchain-ollama",
 ]
+
+[tool.uv]
+package = false

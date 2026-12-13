@@ -58,7 +58,7 @@ MCP 让 Agent 能以统一协议发现并调用外部系统的工具，但当工
 
 | 文件 | 职责 |
 | --- | --- |
-| `mcp_server.py` | MCP Server 入口，定义 3 个工具并通过 `streamable-http` 暴露在 `127.0.0.1:8000/mcp` |
+| `mcp_server.py` | MCP Server 入口，定义 3 个工具并通过 `streamable-http` 暴露在 `127.0.0.1:8100/mcp` |
 | `auth.py` | JWT 签发/解析 + `require_permission` 鉴权装饰器 + 审批单校验 |
 | `db.py` | SQLite 建表、幂等种子数据、RBAC 权限查询、审计日志写入 |
 | `agent.py` | 演示用 Agent 客户端：签发用户 Token、规划工具调用、打印结果 |
@@ -310,7 +310,7 @@ uv sync
 
 ### 3. 初始化数据库（可选）
 
-仓库中已包含初始化好的 `rbac_mcp.db`。如需重建或确认种子数据：
+`rbac_mcp.db` 不入库，首次使用请先初始化（幂等，可重复执行）：
 
 ```bash
 python db.py
@@ -324,7 +324,7 @@ python db.py
 python mcp_server.py
 ```
 
-服务将以 `streamable-http` 传输方式监听 `http://127.0.0.1:8000/mcp`。
+服务将以 `streamable-http` 传输方式监听 `http://127.0.0.1:8100/mcp`。
 
 ### 5. 运行演示 Agent
 
@@ -352,7 +352,7 @@ Agent 会依次模拟以下 5 个场景：
 | --- | --- |
 | `ModuleNotFoundError: No module named 'mcp'` | 确认已激活虚拟环境并安装 `mcp[cli]` |
 | `No module named 'httpx2'` | `agent.py` 中 import 的是 `httpx2`，而依赖声明为 `httpx`，请统一为 `import httpx` 或安装对应包 |
-| 端口 8000 被占用 | 修改 `mcp_server.py` 末尾的 `port`，并同步修改 `agent.py` 的 `MCP_URL` |
+| 端口 8100 被占用 | 修改 `mcp_server.py` 末尾的 `port`，并同步修改 `agent.py` 的 `MCP_URL`（默认 8100，避开 agent-review 的 8000） |
 | 权限修改后仍被拒绝 | 确认修改的是 `rbac_mcp.db` 中的关联表，且角色 `is_enabled=1`、用户 `status='active'` |
 
 ---

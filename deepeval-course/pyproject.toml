@@ -1,0 +1,18 @@
+[project]
+name = "deepeval-course"
+version = "0.1.0"
+description = "DeepEval Agent / RAG 评测课程示例"
+requires-python = ">=3.12"
+dependencies = [
+    "deepeval",
+    "python-dotenv",
+    "pandas",
+    "pytest",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["evaluations"]
+pythonpath = ["."]
