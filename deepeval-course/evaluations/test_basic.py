@@ -1,8 +1,5 @@
 """
-test_basic - 
-
-Author: 骆昊
-Version: 0.0.1
+test_basic
 """
 import pytest
 from deepeval import assert_test
@@ -10,6 +7,7 @@ from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 from deepeval.test_case import LLMTestCase
 
 
+@pytest.mark.llm
 @pytest.mark.parametrize(
     "question, answer, context",
     [

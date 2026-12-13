@@ -1,8 +1,5 @@
 """
-agent - 
-
-Author: 骆昊
-Version: 0.0.1
+agent
 """
 import asyncio
 from dataclasses import dataclass

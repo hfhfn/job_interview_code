@@ -1,8 +1,5 @@
 """
-test_rag - 
-
-Author: 骆昊
-Version: 0.0.1
+test_rag
 """
 import sys
 from pathlib import Path
@@ -57,6 +54,7 @@ def build_metrics() -> list:
     ]
 
 
+@pytest.mark.llm
 @pytest.mark.parametrize(
     "row",
     load_dataset(),
@@ -64,6 +62,13 @@ def build_metrics() -> list:
 )
 def test_rag_case(row: dict):
     assert_test(make_test_case(row), build_metrics())
+
+
+def test_retrieval_smoke():
+    """不调用大模型的确定性冒烟测试：验证 RAG 检索链路能返回上下文。"""
+    answer, contexts = rag_pipeline("公司员工如何申请VPN？")
+    assert contexts, "VPN 问题应能检索到上下文"
+    assert "IT 服务门户" in answer, "回答应包含知识库内容"
 
 
 def main():

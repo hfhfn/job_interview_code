@@ -18,10 +18,19 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
 
 from auth import issue_user_token
-from db import get_connection
+from db import get_connection, check_user_permission
 
 MCP_SELF_URL = "http://127.0.0.1:18100/mcp"
 WEB_DIR = __import__("pathlib").Path(__file__).with_name("web")
+
+# 每个工具所需的权限码与是否强制审批，与 mcp_server.py 的装饰器保持一致
+TOOL_RULES = {
+    "get_pod_status": {"perm": "mcp:tool:get_pod_status:read", "approval": False},
+    "read_auth_audit": {"perm": "mcp:tool:read_auth_audit:read", "approval": False},
+    "scale_deployment": {"perm": "mcp:tool:scale_deployment:execute", "approval": True},
+}
+
+APPROVAL_TICKET = "APPROVED-2026"
 
 DEMO_USERS = [
     {"id": 1, "username": "xiaowang", "display": "小王", "role": "employee", "role_name": "普通研发/员工"},
@@ -31,16 +40,16 @@ DEMO_USERS = [
 DEMO_SCENARIOS = [
     {"id": 1, "label": "查看 Pod 状态", "tool": "get_pod_status",
      "args": {"namespace": "prod-core"}, "approval": None,
-     "expect": "执行成功", "desc": "小王、老张都有只读权限"},
+     "expect": "小王、老张均可成功", "desc": "两人都具备只读权限"},
     {"id": 2, "label": "查询安全审计", "tool": "read_auth_audit",
      "args": {"day": "2026-12-10"}, "approval": None,
      "expect": "小王被拦截 / 老张成功", "desc": "审计日志仅运维管理员可读"},
-    {"id": 3, "label": "扩容生产副本", "tool": "scale_deployment",
+    {"id": 3, "label": "扩容生产副本（无审批单）", "tool": "scale_deployment",
      "args": {"deployment": "order-service", "replicas": 6}, "approval": None,
-     "expect": "需要人工审批", "desc": "高危变更必须携带审批单"},
-    {"id": 4, "label": "扩容（带审批单）", "tool": "scale_deployment",
+     "expect": "小王权限拦截 / 老张待审批", "desc": "小王无执行权限；老张需审批单"},
+    {"id": 4, "label": "扩容生产副本（带审批单）", "tool": "scale_deployment",
      "args": {"deployment": "order-service", "replicas": 6}, "approval": "APPROVED-2026",
-     "expect": "执行成功", "desc": "携带有效审批单后放行"},
+     "expect": "小王权限拦截 / 老张成功", "desc": "审批单只在通过 RBAC 后才生效"},
 ]
 
 
@@ -91,6 +100,32 @@ def register_web_routes(mcp_server) -> None:
         if approval:
             headers["X-Approval-Ticket"] = approval
 
+        rule = TOOL_RULES[tool]
+
+        # 真实查询 RBAC：判断该用户对目标工具是否具备权限
+        allowed, perm_detail = await asyncio.to_thread(
+            check_user_permission, user_id, rule["perm"]
+        )
+        rbac_step = {
+            "name": "RBAC 权限校验",
+            "detail": f"{rule['perm']} · 用户={user['display']}(id={user_id})",
+            "passed": allowed,
+            "result": "通过" if allowed else f"缺少 {rule['perm']}",
+            "reason": perm_detail,
+        }
+
+        approval_step = None
+        # 与 auth.py 保持一致：RBAC 未通过时直接短路，不再进入审批校验
+        if rule["approval"] and allowed:
+            approval_ok = approval == APPROVAL_TICKET
+            approval_step = {
+                "name": "高危审批校验",
+                "detail": f"X-Approval-Ticket = {approval or '（未携带）'}",
+                "passed": approval_ok,
+                "result": "审批通过" if approval_ok else "缺少有效审批单号",
+                "reason": f"需 {APPROVAL_TICKET}",
+            }
+
         started = time.perf_counter()
         try:
             async with httpx2.AsyncClient(headers=headers, timeout=15.0) as http_client:
@@ -110,12 +145,23 @@ def register_web_routes(mcp_server) -> None:
         elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
         return JSONResponse({
             "user": user["display"],
+            "user_id": user_id,
             "tool": tool,
             "args": args,
             "approval": approval,
             "status": status,
             "content": content,
             "duration_ms": elapsed_ms,
+            "steps": {
+                "auth": {
+                    "name": "身份认证",
+                    "detail": f"Authorization: Bearer <JWT> · user_id={user_id}, username={user['username']}",
+                    "passed": True,
+                    "result": "认证通过",
+                },
+                "rbac": rbac_step,
+                "approval": approval_step,
+            },
         })
 
 

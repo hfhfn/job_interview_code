@@ -3,7 +3,7 @@
     一键启动三个子项目的教学演示环境。
 
 .DESCRIPTION
-    - agent-review   : FastAPI 后端 + 同源前端，http://localhost:18080
+    - agent-review   : FastAPI 后端 + 同源前端，http://localhost:18082
     - mcp-auth-demo  : MCP Server，http://127.0.0.1:18100/mcp（另开终端跑 agent.py 演示）
     - deepeval-course: 评测看板 http://127.0.0.1:18200（需先跑评测，或加 -WithDeepEval）
 
@@ -113,7 +113,7 @@ if ($missingEnv.Count -gt 0) {
 
 # ---------- 4. 启动常驻服务 ----------
 Write-Step '启动常驻服务（各开一个终端窗口）'
-Start-Window 'agent-review :18080' (Join-Path $Root 'agent-review') 'uv run uvicorn app.main:app --host 127.0.0.1 --port 18080 --reload'
+Start-Window 'agent-review :18082' (Join-Path $Root 'agent-review') 'uv run python -m app.main'
 Start-Window 'mcp-auth-demo :18100' (Join-Path $Root 'mcp-auth-demo') 'uv run python mcp_server.py'
 
 if ($WithDeepEval) {
@@ -124,9 +124,9 @@ if ($WithDeepEval) {
 # ---------- 5. 输出访问信息 ----------
 Write-Step '就绪后的访问方式'
 @'
-    agent-review 前端/接口 : http://localhost:18080/
-    agent-review Swagger   : http://localhost:18080/docs
-    Langfuse 控制台        : http://localhost:13000（需 --WithLangfuse）
+    agent-review 前端/接口 : http://localhost:18082/
+    agent-review Swagger   : http://localhost:18082/docs
+    Langfuse 控制台        : http://localhost:13000（-WithLangfuse 启动）
 
     MCP 演示页面           : http://127.0.0.1:18100/（身份 / 场景 / 审计日志）
     MCP 命令行演示         : cd mcp-auth-demo; uv run python agent.py

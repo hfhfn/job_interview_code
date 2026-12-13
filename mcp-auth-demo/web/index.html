@@ -261,6 +261,17 @@ function step(title, value, cls) {
     </div>`;
 }
 
+// 依据后端返回的真实鉴权结果渲染单步，而不是前端硬编码
+function renderStep(no, data) {
+  if (!data) return "";
+  const cls = data.passed ? "ok" : "bad";
+  const reason = data.reason && data.reason !== data.result ? `（${data.reason}）` : "";
+  return `<div class="step ${cls}">
+      <div class="title">${no} ${escapeHtml(data.name)} · ${escapeHtml(data.detail || "")}</div>
+      <div class="value mono">${escapeHtml(data.result)}${escapeHtml(reason)}</div>
+    </div>`;
+}
+
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -295,13 +306,13 @@ async function run() {
     $("result").innerHTML = `
       <div class="result-head">
         <span class="status ${data.status}">${label}</span>
-        <span class="muted mono">${data.duration_ms} ms</span>
+        <span class="muted mono">${Number(data.duration_ms).toFixed(1)} ms</span>
         <span class="muted">${escapeHtml(u.display)} → ${escapeHtml(s.tool)}</span>
       </div>
       <div class="chain">
-        ${step("① 身份认证 · Authorization: Bearer &lt;JWT&gt;", `user_id=${u.id}, username=${u.username}`, "ok")}
-        ${step("② RBAC 权限校验 · 查询 user_roles → roles → role_permissions", s.tool === "read_auth_audit" && u.id === 1 ? "缺少 mcp:tool:read_auth_audit:read" : "通过", s.tool === "read_auth_audit" && u.id === 1 ? "bad" : "ok")}
-        ${s.tool === "scale_deployment" ? step("③ 高危审批校验 · X-Approval-Ticket", approval ? approval : "未携带审批单", approval ? "ok" : "warn") : ""}
+        ${renderStep("①", data.steps && data.steps.auth)}
+        ${renderStep("②", data.steps && data.steps.rbac)}
+        ${data.steps && data.steps.approval ? renderStep("③", data.steps.approval) : ""}
         ${step("④ 工具执行结果", data.content, cls)}
       </div>`;
 
@@ -330,7 +341,7 @@ async function loadAudit() {
         <td>${escapeHtml(l.username)}</td>
         <td class="mono">${escapeHtml(l.tool_name)}</td>
         <td><span class="status ${mapAudit(l.result)}">${escapeHtml(l.result)}</span></td>
-        <td class="mono">${l.duration_ms} ms</td>
+        <td class="mono">${Number(l.duration_ms).toFixed(1)} ms</td>
         <td class="wrap muted">${escapeHtml(l.detail || "")}</td>
       </tr>`).join("");
   } catch (err) {

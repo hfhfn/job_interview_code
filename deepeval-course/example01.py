@@ -1,8 +1,5 @@
 """
-example01 - 
-
-Author: 骆昊
-Version: 0.0.1
+example01
 """
 from deepeval.metrics import AnswerRelevancyMetric
 from deepeval.test_case import LLMTestCase

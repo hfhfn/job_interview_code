@@ -451,5 +451,3 @@ async def scale_deployment(deployment: str, replicas: int, ctx: Context) -> str:
 ## 免责声明
 
 本项目仅用于技术学习与教学演示，工具输出均为 Mock 数据。请勿将当前实现直接用于生产环境，生产部署前务必完成上文「安全与认证」「审批流程」中的加固项。
-
-作者：骆昊 · 版本：0.0.1

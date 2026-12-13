@@ -11,8 +11,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import HumanMessage
 from langchain_openai import OpenAIEmbeddings
-from langfuse import get_client
-from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
 from psycopg.rows import dict_row
@@ -20,7 +18,6 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.graph import build_agent_graph
 
 settings = get_settings()
 
@@ -29,10 +26,23 @@ settings = get_settings()
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-# Langfuse v5 的全局 Client 从环境变量读取密钥与地址，这里将本地配置同步过去
-os.environ.setdefault("LANGFUSE_PUBLIC_KEY", settings.langfuse_public_key)
-os.environ.setdefault("LANGFUSE_SECRET_KEY", settings.langfuse_secret_key)
-os.environ.setdefault("LANGFUSE_HOST", settings.langfuse_host)
+# Langfuse v5 的全局 Client 是导入期单例，必须在 `import langfuse` 之前
+# 把密钥与地址写入环境变量，否则 Client 会以「无 key」状态初始化并被永久禁用。
+os.environ["LANGFUSE_PUBLIC_KEY"] = settings.langfuse_public_key
+os.environ["LANGFUSE_SECRET_KEY"] = settings.langfuse_secret_key
+os.environ["LANGFUSE_HOST"] = settings.langfuse_host
+
+# 本机若配置了全局代理（如 Clash），访问 localhost 的 Langfuse 也会被代理，
+# 导致连接被中断。这里把本地地址补进 NO_PROXY，避免内网请求走代理。
+_local_hosts = "localhost,127.0.0.1,::1"
+for _key in ("NO_PROXY", "no_proxy"):
+    _existing = os.environ.get(_key, "")
+    os.environ[_key] = ",".join(filter(None, [_existing, _local_hosts]))
+
+from langfuse import get_client  # noqa: E402
+from langfuse.langchain import CallbackHandler  # noqa: E402
+
+from app.graph import build_agent_graph  # noqa: E402
 
 
 def _build_embeddings():
@@ -147,9 +157,20 @@ async def chat(payload: ChatRequest, request: Request):
     # 构建 Langfuse 全链路追踪 Handler；v5 通过运行元数据绑定 user_id / session_id
     callbacks = []
     langfuse_handler = None
+    trace_id = None
     if settings.langfuse_public_key and settings.langfuse_secret_key:
         langfuse_handler = CallbackHandler()
         callbacks.append(langfuse_handler)
+        # 预生成 trace_id 并通过元数据下发给 Langfuse，保证响应里的 ID 与 UI 一致
+        trace_id = get_client().create_trace_id()
+
+    metadata = {
+        "langfuse_user_id": payload.user_id,
+        "langfuse_session_id": payload.thread_id,
+        "langfuse_tags": ["langgraph-mvp"],
+    }
+    if trace_id:
+        metadata["langfuse_trace_id"] = trace_id
 
     config = {
         "configurable": {
@@ -157,11 +178,7 @@ async def chat(payload: ChatRequest, request: Request):
             "user_id": payload.user_id,
         },
         "callbacks": callbacks,
-        "metadata": {
-            "langfuse_user_id": payload.user_id,
-            "langfuse_session_id": payload.thread_id,
-            "langfuse_tags": ["langgraph-mvp"],
-        },
+        "metadata": metadata,
     }
 
     try:
@@ -176,9 +193,6 @@ async def chat(payload: ChatRequest, request: Request):
     # 商业项目中此处应该通过后台任务完成追踪数据的落盘
     if langfuse_handler:
         get_client().flush()
-
-    # 根 Span 开始后 trace_id 才会生成，需在 invoke 完成后读取
-    trace_id = langfuse_handler.last_trace_id if langfuse_handler else None
     final_message = result["messages"][-1]
     return ChatResponse(
         reply=str(final_message.content),
@@ -327,11 +341,25 @@ async def delete_thread(thread_id: str, request: Request):
     return {"status": "deleted", "thread_id": thread_id}
 
 
-# 托管前端单页应用：直接访问 http://localhost:18080/ 即可打开（同源，无跨域问题）
+# 托管前端单页应用：直接访问 http://localhost:18082/ 即可打开（同源，无跨域问题）
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 if FRONTEND_DIR.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 
 if __name__ == '__main__':
-    uvicorn.run(app, host="127.0.0.1", port=18080)
+    # psycopg 异步驱动在 Windows 上要求 SelectorEventLoop，而 uvicorn 的
+    # asyncio loop 在 Windows 默认返回 ProactorEventLoop。这里替换 uvicorn 的
+    # loop 工厂实现，确保直接 `python -m app.main` 启动时也能正常工作。
+    if sys.platform == "win32":
+        import selectors
+
+        import uvicorn.loops.asyncio as _uvicorn_asyncio_loop
+
+        _uvicorn_asyncio_loop.asyncio_loop_factory = (
+            lambda use_subprocess=False: (
+                lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())
+            )
+        )
+
+    uvicorn.run(app, host="127.0.0.1", port=18082, loop="asyncio")

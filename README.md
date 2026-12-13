@@ -6,7 +6,7 @@
 
 | 目录 | 说明 | 运行形态 | 端口 |
 | --- | --- | --- | --- |
-| [`agent-review/`](agent-review/) | 基于 **LangGraph + FastAPI + PostgreSQL(pgvector) + Langfuse** 的企业级 AI Agent MVP，具备跨会话长期记忆与工具调用能力。 | FastAPI Web（自带同源前端） | `18080` |
+| [`agent-review/`](agent-review/) | 基于 **LangGraph + FastAPI + PostgreSQL(pgvector) + Langfuse** 的企业级 AI Agent MVP，具备跨会话长期记忆与工具调用能力。 | FastAPI Web（自带同源前端） | `18082` |
 | [`mcp-auth-demo/`](mcp-auth-demo/) | 演示大模型 Agent 通过 **MCP（Model Context Protocol）** 调用工具时的身份认证、RBAC 权限校验与高危操作审批。 | MCP Server + **Web 演示页** + CLI | `18100` |
 | [`deepeval-course/`](deepeval-course/) | 使用 **DeepEval** 对 Agent / RAG 流程进行评测的课程示例代码。 | **评测结果看板** + pytest | `18200` |
 
@@ -31,7 +31,7 @@ cd deepeval-course   && uv sync
 ```powershell
 pwsh scripts/dev.ps1                   # 启动 PostgreSQL + agent-review + mcp-auth-demo
 pwsh scripts/dev.ps1 -SkipDocker       # 复用已启动的容器
-pwsh scripts/dev.ps1 -WithLangfuse     # 追加 Langfuse 全套（需本地已有镜像）
+pwsh scripts/dev.ps1 -WithLangfuse     # 追加 Langfuse 全套（自动初始化 API Key）
 pwsh scripts/dev.ps1 -WithDeepEval     # 追加评测看板（会先跑一遍评测，耗时较长）
 pwsh scripts/dev.ps1 -DryRun           # 只打印命令
 ```
@@ -43,7 +43,7 @@ pwsh scripts/dev.ps1 -DryRun           # 只打印命令
 > ```bash
 > # agent-review
 > cd agent-review && docker compose up -d
-> cd agent-review && uv run uvicorn app.main:app --host 127.0.0.1 --port 18080 --reload
+> cd agent-review && uv run python -m app.main
 >
 > # mcp-auth-demo（首次先 uv run python db.py 初始化 SQLite）
 > cd mcp-auth-demo && uv run python mcp_server.py   # 打开 http://127.0.0.1:18100/
@@ -59,12 +59,12 @@ pwsh scripts/dev.ps1 -DryRun           # 只打印命令
 
 | 服务 | 地址 |
 | --- | --- |
-| agent-review 前端 | http://localhost:18080/ |
-| agent-review Swagger | http://localhost:18080/docs |
+| agent-review 前端 | http://localhost:18082/ |
+| agent-review Swagger | http://localhost:18082/docs |
 | MCP 演示页面 | http://127.0.0.1:18100/ |
 | MCP Server | http://127.0.0.1:18100/mcp |
 | DeepEval 看板 | http://127.0.0.1:18200/ |
-| Langfuse 控制台（可选） | http://localhost:13000 |
+| Langfuse 控制台 | http://localhost:13000（admin@agent-review.local / agent-review-local） |
 | PostgreSQL（docker） | `127.0.0.1:15432` |
 
 ## 前置依赖

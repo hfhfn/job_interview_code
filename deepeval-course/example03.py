@@ -1,8 +1,5 @@
 """
-example03 - 
-
-Author: 骆昊
-Version: 0.0.1
+example03
 """
 from deepeval.metrics import HallucinationMetric
 from deepeval.test_case import LLMTestCase

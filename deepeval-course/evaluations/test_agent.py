@@ -1,8 +1,5 @@
 """
 test_agent -
-
-Author: 骆昊
-Version: 0.0.1
 """
 import sys
 from pathlib import Path
@@ -21,8 +18,6 @@ from deepeval.utils import set_is_running_deepeval
 
 from app.agent import agent_workflow
 
-set_is_running_deepeval(True)
-
 GOLDENS = [
     Golden(
         input=(
@@ -40,15 +35,21 @@ def build_metric() -> TaskCompletionMetric:
     )
 
 
+@pytest.mark.llm
 @pytest.mark.parametrize(
     "golden",
     GOLDENS,
     ids=[f"golden_{i}" for i in range(len(GOLDENS))]
 )
 def test_agent_workflow(golden: Golden):
-    # 先执行 agent，deepeval 插件会捕获其 trace，再基于 trace 评估任务完成度
-    agent_workflow(golden.input)
-    assert_test(golden=golden, metrics=[build_metric()])
+    # 仅在本测试执行期间开启 deepeval trace 捕获，避免污染其他测试模块
+    set_is_running_deepeval(True)
+    try:
+        # 先执行 agent，deepeval 插件会捕获其 trace，再基于 trace 评估任务完成度
+        agent_workflow(golden.input)
+        assert_test(golden=golden, metrics=[build_metric()])
+    finally:
+        set_is_running_deepeval(False)
 
 
 def main():

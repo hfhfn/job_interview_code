@@ -1,11 +1,16 @@
 from functools import lru_cache
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# .env 固定放在项目根目录（app 的上一级），避免受启动时工作目录影响
+_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 
 class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -39,7 +44,7 @@ class Settings(BaseSettings):
     langfuse_host: str = "http://localhost:13000"
 
     cors_origins: str = (
-        "http://localhost:18080,http://127.0.0.1:18080,"
+        "http://localhost:18082,http://127.0.0.1:18082,"
         "http://localhost:5173,http://127.0.0.1:5173"
     )
 

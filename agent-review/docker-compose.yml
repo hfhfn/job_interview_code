@@ -91,8 +91,10 @@ services:
       CLICKHOUSE_USER: clickhouse
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse_local}
     volumes:
-      - ./.data/clickhouse:/var/lib/clickhouse
-      - ./.data/clickhouse-logs:/var/log/clickhouse-server
+      # ClickHouse 对文件属主/重命名敏感，Windows bind mount 会触发 Permission denied，
+      # 因此使用 Docker 命名卷（由引擎管理权限）。
+      - clickhouse-data:/var/lib/clickhouse
+      - clickhouse-logs:/var/log/clickhouse-server
     healthcheck:
       test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
       interval: 5s
@@ -194,3 +196,7 @@ services:
         condition: service_healthy
     environment:
       <<: *langfuse-env
+
+volumes:
+  clickhouse-data:
+  clickhouse-logs:

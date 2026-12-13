@@ -97,9 +97,13 @@ def run_evaluation() -> dict:
         cache_config=CacheConfig(write_cache=False, use_cache=False),
     )
 
+    # evaluate() 内部会对结果排序，test_results 的顺序与输入不一定一致，
+    # 因此按 input 文本匹配回原始行，避免 ID/分类与问题错位。
+    row_by_input = {row["input"]: row for row in meta}
+
     records = []
     for idx, tr in enumerate(result.test_results):
-        row = meta[idx] if idx < len(meta) else {}
+        row = row_by_input.get(tr.input) or (meta[idx] if idx < len(meta) else {})
         records.append(
             {
                 "id": row.get("id", f"#{idx + 1}"),

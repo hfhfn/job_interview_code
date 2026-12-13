@@ -1,8 +1,5 @@
 """
-mcp_server - 
-
-Author: 骆昊
-Version: 0.0.1
+mcp_server
 """
 from mcp.server.mcpserver import Context, MCPServer
 
@@ -40,5 +37,5 @@ async def scale_deployment(deployment: str, replicas: int, ctx: Context) -> str:
 
 
 if __name__ == "__main__":
-    # 18100：避开 8000/8080 等常用端口（agent-review 使用 18080）
+    # 18100：避开 8000/8080 等常用端口（agent-review 使用 18082）
     mcp.run(transport="streamable-http", host="127.0.0.1", port=18100)

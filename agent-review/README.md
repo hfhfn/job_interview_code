@@ -139,9 +139,9 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 使用 uv 同步依赖并启动（首次启动会自动在 PostgreSQL 中创建 checkpoints 与 store 向量表）：
 
     uv sync
-    uvicorn app.main:app --host 127.0.0.1 --port 18080 --reload
+    python -m app.main
 
-服务启动后，可访问 `http://localhost:18080/docs` 查看自动生成的 Swagger API 文档。
+服务启动后，可访问 `http://localhost:18082/docs` 查看自动生成的 Swagger API 文档。
 
 ### 5. 启动前端
 
@@ -151,7 +151,7 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 
 后端已通过 `StaticFiles` 托管前端，启动 FastAPI 后直接用浏览器打开：
 
-    http://localhost:18080/
+    http://localhost:18082/
 
 无需再启动任何前端进程，前端与 API 同源，不存在跨域问题。
 
@@ -159,9 +159,9 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 
     python -m http.server 5173 --directory frontend
 
-然后访问 `http://localhost:5173/`。页面会自动把 API 地址指向 `http://localhost:18080`，此时属于跨域请求，后端 CORS 已默认放行以下来源：
+然后访问 `http://localhost:5173/`。页面会自动把 API 地址指向 `http://localhost:18082`，此时属于跨域请求，后端 CORS 已默认放行以下来源：
 
-* `http://localhost:18080` / `http://127.0.0.1:18080`
+* `http://localhost:18082` / `http://127.0.0.1:18082`
 * `http://localhost:5173` / `http://127.0.0.1:5173`
 
 若前端换到其他端口或部署域名，请修改 `app/config.py` 中的 `cors_origins`（或通过环境变量 `CORS_ORIGINS`，逗号分隔）并重启后端。
@@ -188,7 +188,7 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 
 #### 第一步：在会话 1 中告知技术偏好（触发长期记忆沉淀）
 
-    curl -X POST "http://localhost:18080/api/v1/chat" \
+    curl -X POST "http://localhost:18082/api/v1/chat" \
       -H "Content-Type: application/json" \
       -d '{
         "user_id": "u_1001",
@@ -198,7 +198,7 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 
 #### 第二步：开启全新会话 2 验证跨会话记忆召回与工具调用
 
-    curl -X POST "http://localhost:18080/api/v1/chat" \
+    curl -X POST "http://localhost:18082/api/v1/chat" \
       -H "Content-Type: application/json" \
       -d '{
         "user_id": "u_1001",
@@ -216,16 +216,16 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 支持查看全部记忆，或通过 `query` 参数进行向量语义检索：
 
     # 查看用户 u_1001 的所有长期记忆
-    curl "http://localhost:18080/api/v1/memories/u_1001"
+    curl "http://localhost:18082/api/v1/memories/u_1001"
     
     # 按语义检索相关记忆
-    curl "http://localhost:18080/api/v1/memories/u_1001?query=后端技术栈"
+    curl "http://localhost:18082/api/v1/memories/u_1001?query=后端技术栈"
 
 ### 3. 删除指定长期记忆 `DELETE /api/v1/memories/{user_id}/{memory_key}`
 
 当记录了错误或过时的偏好时，可通过接口返回的 `key` 进行删除：
 
-    curl -X DELETE "http://localhost:18080/api/v1/memories/u_1001/<memory_key>"
+    curl -X DELETE "http://localhost:18082/api/v1/memories/u_1001/<memory_key>"
 
 ---
 
@@ -239,7 +239,7 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 * **Chat 接口返回 500 / Embedding 404**
   * 语义嵌入走 SiliconFlow 的 OpenAI 兼容接口（`EMBEDDING_BASE_URL` + `EMBEDDING_API_KEY`，模型 `BAAI/bge-m3`），与 DeepSeek 对话接口相互独立，请勿混用 Key。
 * **前端接口请求被浏览器拦截（CORS）**
-  * 同源方式（`http://localhost:18080/`）托管前端不会触发跨域；分离部署时请确认前端地址已加入 `app/config.py` 的 `cors_origins`（或环境变量 `CORS_ORIGINS`）。
+  * 同源方式（`http://localhost:18082/`）托管前端不会触发跨域；分离部署时请确认前端地址已加入 `app/config.py` 的 `cors_origins`（或环境变量 `CORS_ORIGINS`）。
 * **Docker Compose 初始化容器 `langfuse-db-init` 退出报错 (`exit 1`)**
   * 请检查 `langfuse-db-init` 服务是否配置了 `pg_isready` 循环等待及 `CREATE DATABASE langfuse_db;` 判断脚本；如修改过数据库密码，需执行 `docker compose down -v` 清理旧数据卷后重启。
 * **更改 Embedding 模型维度后向量写入/检索报错**

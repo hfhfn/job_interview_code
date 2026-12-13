@@ -1,8 +1,5 @@
 """
-rag - 
-
-Author: 骆昊
-Version: 0.0.1
+rag
 """
 
 KNOWLEDGE_BASE = [

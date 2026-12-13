@@ -1,8 +1,5 @@
 """
 auth - 权限验证
-
-Author: 骆昊
-Version: 0.0.1
 """
 import asyncio
 import time

@@ -16,3 +16,9 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["evaluations"]
 pythonpath = ["."]
+# 默认跳过需要调用大模型 API 的评测（网络波动 + 结果有随机性），
+# 需要时执行：uv run pytest -m llm
+addopts = "-m 'not llm'"
+markers = [
+    "llm: 需要调用大模型 API 的评测（默认跳过，可用 -m llm 单独运行）",
+]
