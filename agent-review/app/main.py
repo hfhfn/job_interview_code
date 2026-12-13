@@ -18,6 +18,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.pricing_period import current_peak_period, pricing_tier_label
 
 settings = get_settings()
 
@@ -176,6 +177,13 @@ async def chat(payload: ChatRequest, request: Request):
     }
     if trace_id:
         metadata["langfuse_trace_id"] = trace_id
+
+    # 按北京时间标记高峰/空闲时段，供 Langfuse 价格分档使用。
+    # 注意：键名不能以 langfuse_ 开头，否则会被回调剥离，无法进入事件 metadata。
+    if settings.deepseek_peak_pricing:
+        period = current_peak_period()
+        metadata["peak_period"] = period
+        metadata["pricing_period"] = pricing_tier_label(period)
 
     config = {
         "configurable": {

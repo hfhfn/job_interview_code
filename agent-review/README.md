@@ -264,13 +264,25 @@ uv run python scripts/setup_pricing.py --delete     # 删除
 | deepseek-v4-pro | 输入（未命中） | 4.5 | 9 |
 | deepseek-v4-pro | 输出 | 13.5 | 27 |
 
-> **重要限制**：Langfuse 的 pricing tier 只支持按 usage 数量或
-> `model_parameters` / `metadata` 分档，**不支持按时间段自动切换**。
-> 因此默认档位用「高峰价」（偏保守估算）；若请求 metadata 带
-> `peak_period=off_peak`，则按空闲价计算。
->
+**自动识别高峰/空闲时段**
+
+Langfuse 的 pricing tier 只支持按 usage 数量或 `model_parameters` / `metadata`
+分档，没有时间维度。因此本项目在应用侧判断：
+
+* `app/pricing_period.py` 按北京时间判断当前时段
+  （周一至周五 9:00-12:00、14:00-18:00 为高峰，其余为空闲）；
+* `chat` 接口把结果写入请求 metadata 的 `peak_period`（`peak` / `off_peak`）；
+* Langfuse 的 Off-Peak 档位通过 `metadata.peak_period in ["off_peak"]` 自动匹配。
+
+开关：`.env` 中 `DEEPSEEK_PEAK_PRICING=true`（默认开启）。
+
+> 节假日无法仅凭日期判断，当前实现只区分工作日与周末。
+> 如需精确处理法定节假日，可替换 `current_peak_period()` 的判定逻辑。
+
 > **必须清缓存**：Langfuse 会把「模型匹配结果」（含「未找到」）缓存到 Redis。
 > 新增价格后若不清缓存，成本会一直是 0。脚本已自动处理这一点。
+
+单元测试：`uv run pytest`（覆盖 12 个时段边界场景）。
 
 ### LLM 自动评分
 

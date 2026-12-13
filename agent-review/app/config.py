@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # 采样率 0.0~1.0：生产建议 0.1~0.2，避免 ClickHouse 存储与成本膨胀。
     # 注意：错误/超时的请求会在代码里强制上报，不受此限制。
     langfuse_sample_rate: float = 1.0
+    # 是否按北京时间自动判定 DeepSeek 高峰/空闲时段，并写入请求 metadata。
+    # 高峰时段价格是空闲时段的 2 倍，开启后成本估算更准确。
+    deepseek_peak_pricing: bool = True
 
     cors_origins: str = (
         "http://localhost:18082,http://127.0.0.1:18082,"
