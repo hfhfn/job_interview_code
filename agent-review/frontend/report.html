@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agent Review · 运行分析报告</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --text: #1f2329;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --ok: #16a34a;
+    --warn: #d97706;
+    --bad: #dc2626;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 16px 24px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 17px; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .spacer { margin-left: auto; }
+  select, button {
+    font: inherit;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:disabled { opacity: .55; cursor: progress; }
+  main { max-width: 1240px; margin: 0 auto; padding: 18px 24px 60px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .card > h2 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .card > .desc { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; }
+
+  /* ---------- 指标卡 ---------- */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fafbfc;
+  }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .value { font-size: 24px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .kpi .value.ok { color: var(--ok); }
+  .kpi .value.warn { color: var(--warn); }
+  .kpi .value.bad { color: var(--bad); }
+
+  /* ---------- 诊断 ---------- */
+  .finding {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--border);
+    background: #fafbfc;
+    margin-bottom: 8px;
+  }
+  .finding:last-child { margin-bottom: 0; }
+  .finding.good { border-left-color: var(--ok); background: #f0fdf4; }
+  .finding.info { border-left-color: var(--accent); background: #eff6ff; }
+  .finding.warning { border-left-color: var(--warn); background: #fffbeb; }
+  .finding.critical { border-left-color: var(--bad); background: #fef2f2; }
+  .finding .tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(0,0,0,.06);
+    height: fit-content;
+  }
+  .finding .body { min-width: 0; }
+  .finding .title { font-weight: 600; }
+  .finding .detail { color: var(--muted); font-size: 12.5px; }
+
+  /* ---------- 表格 ---------- */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-size: 12px; font-weight: 600; background: #fafbfc; }
+  tbody tr:hover { background: #f8fafc; }
+  td.num { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-cell { min-width: 150px; }
+  .bar { height: 8px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+  .bar.warn > span { background: var(--warn); }
+  .bar.bad > span { background: var(--bad); }
+
+  /* ---------- 术语表 ---------- */
+  .glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .glossary div { font-size: 12.5px; }
+  .glossary b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+
+  .empty, .error {
+    padding: 28px 12px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .error { color: var(--bad); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  .pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>运行分析报告</h1>
+  <span class="sub">数据来自 Langfuse（ClickHouse），按需实时聚合</span>
+  <span class="spacer"></span>
+  <select id="window">
+    <option value="1">最近 1 小时</option>
+    <option value="6">最近 6 小时</option>
+    <option value="24" selected>最近 24 小时</option>
+    <option value="168">最近 7 天</option>
+  </select>
+  <button class="primary" id="runBtn">生成报告</button>
+  <a href="/" style="font-size:13px;color:var(--accent);text-decoration:none">← 返回对话</a>
+</header>
+
+<main>
+  <div id="content">
+    <div class="card"><div class="empty">
+      点击右上角「生成报告」开始分析。<br />
+      <span class="muted">每次点击只查询一次，不会后台轮询。</span>
+    </div></div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+const fmt = (n, d = 0) => Number(n || 0).toLocaleString("zh-CN", {
+  minimumFractionDigits: d, maximumFractionDigits: d,
+});
+
+function kpi(label, value, hint, cls = "") {
+  return `<div class="kpi">
+    <div class="label">${esc(label)}</div>
+    <div class="value ${cls}">${value}</div>
+    ${hint ? `<div class="hint">${hint}</div>` : ""}
+  </div>`;
+}
+
+function renderOverview(ov, label) {
+  const tok = ov.tokens || {};
+  const promptTotal = (tok.input || 0) + (tok.cached || 0);
+  const cacheRate = promptTotal ? (tok.cached / promptTotal * 100) : 0;
+  const errCls = ov.error_rate > 5 ? "bad" : (ov.error_rate > 1 ? "warn" : "ok");
+
+  return `
+  <section class="card">
+    <h2>一、总览</h2>
+    <div class="desc">${esc(label)}的请求规模、健康度与资源消耗。先看这一块判断「整体是否正常」。</div>
+    <div class="kpis">
+      ${kpi("请求数（trace）", fmt(ov.traces), "每次用户对话 = 1 条 trace")}
+      ${kpi("链路步骤（span）", fmt(ov.spans), "检索/推理/工具等步骤总数")}
+      ${kpi("大模型调用", fmt(ov.llm_calls), "调用 DeepSeek 的次数")}
+      ${kpi("工具调用", fmt(ov.tool_calls), "查询服务健康等工具次数")}
+      ${kpi("错误率", ov.error_rate + "%", `${ov.error_spans} 个报错步骤`, errCls)}
+      ${kpi("总 Token", fmt(tok.total), `输入 ${fmt(tok.input)} · 输出 ${fmt(tok.output)}`)}
+      ${kpi("缓存命中率", cacheRate.toFixed(1) + "%",
+            `${fmt(tok.cached)} 个 token 命中缓存`, cacheRate >= 20 ? "ok" : "warn")}
+      ${kpi("总成本", ov.total_cost > 0 ? "$" + ov.total_cost.toFixed(4) : "未配置价格",
+            ov.total_cost > 0 ? "按模型单价估算" : "Langfuse 无 deepseek-flash 价格表", "muted")}
+    </div>
+  </section>`;
+}
+
+function renderDiagnoses(list) {
+  const TAG = { good: "正常", info: "提示", warning: "注意", critical: "严重" };
+  const rows = list.map(f => `
+    <div class="finding ${esc(f.level)}">
+      <span class="tag">${esc(TAG[f.level] || f.level)}</span>
+      <div class="body">
+        <div class="title">${esc(f.title)}</div>
+        <div class="detail">${esc(f.detail)}</div>
+      </div>
+    </div>`).join("");
+  return `
+  <section class="card">
+    <h2>二、诊断结论</h2>
+    <div class="desc">系统根据指标自动生成的可执行建议，按严重程度从高到低排列。</div>
+    ${rows}
+  </section>`;
+}
+
+function renderLatency(list) {
+  if (!list.length) {
+    return `<section class="card"><h2>三、耗时分布</h2><div class="empty">暂无数据</div></section>`;
+  }
+  const max = Math.max(...list.map(x => x.p95_s), 0.001);
+  const rows = list.map(x => {
+    const pct = x.p95_s / max * 100;
+    const cls = x.p95_s > 3 ? "bad" : (x.p95_s > 1 ? "warn" : "");
+    return `<tr>
+      <td>${esc(x.name)}</td>
+      <td><span class="pill">${esc(x.type)}</span></td>
+      <td class="num">${fmt(x.calls)}</td>
+      <td class="num">${x.avg_s.toFixed(2)}s</td>
+      <td class="num">${x.p50_s.toFixed(2)}s</td>
+      <td class="num">${x.p95_s.toFixed(2)}s</td>
+      <td class="num">${x.max_s.toFixed(2)}s</td>
+      <td class="bar-cell"><div class="bar ${cls}"><span style="width:${pct}%"></span></div></td>
+    </tr>`;
+  }).join("");
+  return `
+  <section class="card">
+    <h2>三、耗时分布</h2>
+    <div class="desc">
+      按步骤统计耗时。<b>P50</b> 是「一半请求都比这快」，<b>P95</b> 是「最慢的 5% 用户」，
+      排查慢请求时看 P95 和最大值更有意义。条形图按 P95 相对最慢步骤的比例绘制。
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>步骤</th><th>类型</th><th>调用次数</th><th>平均</th><th>P50</th><th>P95</th><th>最大</th><th>P95 对比</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function renderTokens(list, ov) {
+  if (!list.length) {
+    return `<section class="card"><h2>四、Token 消耗</h2><div class="empty">暂无大模型调用记录</div></section>`;
+  }
+  const totalAll = list.reduce((a, b) => a + b.total, 0) || 1;
+  const rows = list.map(x => {
+    const share = x.total / totalAll * 100;
+    return `<tr>
+      <td>${esc(x.name)}</td>
+      <td class="mono">${esc(x.model)}</td>
+      <td class="num">${fmt(x.calls)}</td>
+      <td class="num">${fmt(x.input)}</td>
+      <td class="num">${fmt(x.cached)}</td>
+      <td class="num">${fmt(x.output)}</td>
+      <td class="num">${fmt(x.reasoning)}</td>
+      <td class="num"><b>${fmt(x.total)}</b></td>
+      <td class="bar-cell"><div class="bar"><span style="width:${share}%"></span></div></td>
+    </tr>`;
+  }).join("");
+  return `
+  <section class="card">
+    <h2>四、Token 消耗（谁最费钱）</h2>
+    <div class="desc">
+      Token 是大模型计费单位。<b>缓存</b>列是命中上下文缓存的 token（有折扣），
+      <b>推理</b>列是模型的思考过程 token。按总消耗降序，占比条形图帮你找到「Token 大户」。
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>步骤</th><th>模型</th><th>调用</th><th>输入</th><th>缓存</th><th>输出</th><th>推理</th><th>合计</th><th>占比</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function renderScores(list) {
+  if (!list.length) {
+    return `<section class="card"><h2>五、业务指标</h2>
+      <div class="empty">暂无业务分数。<br/>
+      <span class="muted">业务分数由 chat 接口在每次请求后自动上报。</span></div></section>`;
+  }
+  const LABEL = {
+    recall_count: "召回记忆条数",
+    tool_call_count: "工具调用次数",
+    has_tool_call: "是否调用工具",
+    request_success: "请求是否成功",
+  };
+  const rows = list.map(x => {
+    let avg;
+    if (x.data_type === "BOOLEAN") {
+      avg = (x.avg * 100).toFixed(1) + "%";
+    } else {
+      avg = x.avg.toFixed(2);
+    }
+    return `<tr>
+      <td>${esc(LABEL[x.name] || x.name)}<div class="mono muted">${esc(x.name)}</div></td>
+      <td><span class="pill">${esc(x.data_type)}</span></td>
+      <td class="num">${fmt(x.samples)}</td>
+      <td class="num"><b>${avg}</b></td>
+      <td class="num">${x.min.toFixed(2)}</td>
+      <td class="num">${x.max.toFixed(2)}</td>
+    </tr>`;
+  }).join("");
+  return `
+  <section class="card">
+    <h2>五、业务指标</h2>
+    <div class="desc">
+      这些分数由应用在每次请求后主动上报，回答的是「业务是否正常」，
+      而 trace 只记录「发生了什么」。布尔型分数（如请求是否成功）的均值即成功率。
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>指标</th><th>类型</th><th>样本数</th><th>平均值</th><th>最小</th><th>最大</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function renderTraces(list) {
+  if (!list.length) {
+    return `<section class="card"><h2>六、最近请求</h2><div class="empty">暂无请求</div></section>`;
+  }
+  const rows = list.map(t => `
+    <tr>
+      <td class="mono">${esc(t.trace_id.slice(0, 12))}…</td>
+      <td>${esc(t.user_id || "-")}</td>
+      <td class="mono">${esc((t.session_id || "-").slice(0, 18))}</td>
+      <td class="num">${t.wall_s.toFixed(2)}s</td>
+      <td class="num">${fmt(t.llm_calls)}</td>
+      <td class="num">${fmt(t.tool_calls)}</td>
+      <td class="num">${fmt(t.input_tokens + t.output_tokens)}</td>
+      <td class="num">${t.errors > 0 ? `<span style="color:var(--bad)">${t.errors}</span>` : "0"}</td>
+      <td class="mono muted">${esc(t.started_at.slice(5, 19))}</td>
+    </tr>`).join("");
+  return `
+  <section class="card">
+    <h2>六、最近请求</h2>
+    <div class="desc">
+      最近 ${list.length} 次请求。想深挖某一次，复制 trace_id 到
+      <a href="http://localhost:13000" target="_blank" rel="noopener">Langfuse 界面</a>搜索即可看到完整链路。
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>trace_id</th><th>用户</th><th>会话</th><th>总耗时</th><th>LLM</th><th>工具</th><th>Token</th><th>错误</th><th>时间</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function renderGlossary(defs) {
+  const items = Object.entries(defs || {}).map(([k, v]) =>
+    `<div><b>${esc(k)}</b><div class="muted">${esc(v)}</div></div>`
+  ).join("");
+  return `
+  <section class="card">
+    <h2>七、术语说明</h2>
+    <div class="desc">第一次看这份报告时，先读这一节。</div>
+    <div class="glossary">${items}</div>
+  </section>`;
+}
+
+async function runReport() {
+  const btn = $("runBtn");
+  const hours = $("window").value;
+  btn.disabled = true;
+  btn.textContent = "分析中…";
+  $("content").innerHTML = `<div class="card"><div class="empty">正在查询 ClickHouse 并聚合…</div></div>`;
+
+  try {
+    const res = await fetch("/api/v1/analysis/report?hours=" + encodeURIComponent(hours));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+
+    $("content").innerHTML =
+      `<div class="card" style="padding:12px 18px">
+         <span class="muted">生成时间：${esc(data.generated_at)} · 统计窗口：${esc(data.window_label)}</span>
+       </div>`
+      + renderOverview(data.overview, data.window_label)
+      + renderDiagnoses(data.diagnoses)
+      + renderLatency(data.latency)
+      + renderTokens(data.tokens, data.overview)
+      + renderScores(data.scores)
+      + renderTraces(data.traces)
+      + renderGlossary(data.definitions);
+  } catch (err) {
+    $("content").innerHTML = `<div class="card"><div class="error">
+      生成失败：${esc(err.message)}<br/>
+      <span class="muted">请确认 Langfuse 容器已启动（docker compose --profile langfuse up -d）。</span>
+    </div></div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "生成报告";
+  }
+}
+
+$("runBtn").addEventListener("click", runReport);
+
+// 支持通过 ?hours=24&auto=1 直接打开即生成（方便分享 / 截图 / 书签）
+(function initFromQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const hours = params.get("hours");
+  if (hours && [...$("window").options].some(o => o.value === hours)) {
+    $("window").value = hours;
+  }
+  if (params.get("auto") === "1") runReport();
+})();
+</script>
+</body>
+</html>

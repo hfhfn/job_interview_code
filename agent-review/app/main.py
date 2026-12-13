@@ -31,6 +31,11 @@ if sys.platform == "win32":
 os.environ["LANGFUSE_PUBLIC_KEY"] = settings.langfuse_public_key
 os.environ["LANGFUSE_SECRET_KEY"] = settings.langfuse_secret_key
 os.environ["LANGFUSE_HOST"] = settings.langfuse_host
+# 生产化标签：环境与版本，便于在 UI 中按 environment / release 过滤和对比
+os.environ["LANGFUSE_TRACING_ENVIRONMENT"] = settings.langfuse_environment
+os.environ["LANGFUSE_RELEASE"] = settings.langfuse_release
+# 采样率：生产环境建议 0.1~0.2，避免存储与成本随请求量线性膨胀
+os.environ["LANGFUSE_SAMPLE_RATE"] = str(settings.langfuse_sample_rate)
 
 # 本机若配置了全局代理（如 Clash），访问 localhost 的 Langfuse 也会被代理，
 # 导致连接被中断。这里把本地地址补进 NO_PROXY，避免内网请求走代理。
@@ -187,11 +192,25 @@ async def chat(payload: ChatRequest, request: Request):
             config=config,
         )
     except Exception as exc:
+        # 失败请求强制上报（不受采样率影响）：把错误作为分数记录，方便在 UI 中筛出
+        if trace_id:
+            try:
+                get_client().create_score(
+                    trace_id=trace_id,
+                    name="request_success",
+                    value=0,
+                    data_type="BOOLEAN",
+                    comment=f"Agent 执行失败: {exc}"[:500],
+                )
+                get_client().flush()
+            except Exception:
+                pass
         raise HTTPException(status_code=500, detail=f"Agent 执行失败: {exc}") from exc
 
     # 立即刷新导出，确保本地演示时 Langfuse UI 的 Tracing 页面马上可见
     # 商业项目中此处应该通过后台任务完成追踪数据的落盘
     if langfuse_handler:
+        _record_business_scores(trace_id, result, payload)
         get_client().flush()
     final_message = result["messages"][-1]
     return ChatResponse(
@@ -200,6 +219,58 @@ async def chat(payload: ChatRequest, request: Request):
         thread_id=payload.thread_id,
         trace_id=trace_id,
     )
+
+
+def _record_business_scores(trace_id: str | None, result: dict, payload: ChatRequest) -> None:
+    """把业务指标作为 Langfuse 分数上报，便于在 Dashboards 里做趋势与告警。
+
+    这些分数回答的是「业务是否正常」，而 trace 本身只记录「发生了什么」：
+      - recall_count     : 本轮召回了几条长期记忆（0 可能意味着检索失效或新用户）
+      - tool_call_count  : 本轮触发了多少次工具调用
+      - has_tool_call    : 是否调用了工具（布尔，便于按比例统计）
+      - request_success  : 请求是否成功（失败路径在 except 里单独上报 0）
+    """
+    if not trace_id:
+        return
+
+    client = get_client()
+    messages = result.get("messages", []) or []
+    recalled = result.get("recalled_memories", []) or []
+
+    # 注意：带 checkpointer 时返回的是整个线程累积的消息，必须只统计「本轮」。
+    # 本轮起点 = 最后一条内容等于本次输入的 HumanMessage。
+    turn_start = 0
+    for idx in range(len(messages) - 1, -1, -1):
+        msg = messages[idx]
+        if isinstance(msg, HumanMessage) and str(msg.content) == payload.message:
+            turn_start = idx
+            break
+    turn_messages = messages[turn_start:]
+
+    tool_calls = [
+        call
+        for msg in turn_messages
+        for call in (getattr(msg, "tool_calls", None) or [])
+    ]
+
+    scores = [
+        ("recall_count", float(len(recalled)), "NUMERIC", "本轮召回的长期记忆条数"),
+        ("tool_call_count", float(len(tool_calls)), "NUMERIC", "本轮工具调用次数"),
+        ("has_tool_call", 1.0 if tool_calls else 0.0, "BOOLEAN", "本轮是否调用了工具"),
+        ("request_success", 1.0, "BOOLEAN", "请求是否成功完成"),
+    ]
+    for name, value, data_type, comment in scores:
+        try:
+            client.create_score(
+                trace_id=trace_id,
+                name=name,
+                value=value,
+                data_type=data_type,
+                comment=comment,
+            )
+        except Exception:
+            # 分数上报失败不应影响主流程
+            pass
 
 
 @app.get("/api/v1/memories/{user_id}", response_model=list[MemoryItem])
@@ -339,6 +410,20 @@ async def delete_thread(thread_id: str, request: Request):
         await conn.execute("DELETE FROM checkpoint_blobs WHERE thread_id = %s", (thread_id,))
         await conn.execute("DELETE FROM checkpoints WHERE thread_id = %s", (thread_id,))
     return {"status": "deleted", "thread_id": thread_id}
+
+
+@app.get("/api/v1/analysis/report")
+async def analysis_report(hours: int = 24):
+    """生成 Langfuse 追踪分析报告（按需触发，前端点一次算一次）。
+
+    说明：该接口会直接查询 ClickHouse，耗时约 1~3 秒，不适合高频轮询。
+    """
+    from app.analysis import generate_report
+
+    try:
+        return await asyncio.to_thread(generate_report, hours)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"分析失败（Langfuse 是否已启动？）: {exc}") from exc
 
 
 # 托管前端单页应用：直接访问 http://localhost:18082/ 即可打开（同源，无跨域问题）

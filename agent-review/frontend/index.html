@@ -167,6 +167,17 @@
     .dot.ok { background: #16a34a; }
     .dot.err { background: #dc2626; }
     .api-base { margin-left: auto; color: #9ca3af; font-size: 12px; }
+    .report-link {
+      margin-left: 12px;
+      padding: 3px 10px;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .report-link:hover { background: #dbeafe; }
     .messages {
       flex: 1 1 0;
       min-height: 0;
@@ -311,6 +322,7 @@
       <header class="topbar">
         <span id="statusDot" class="dot"></span>
         <span id="statusText">正在检查后端连接…</span>
+        <a href="/report.html" class="report-link">运行分析报告 →</a>
         <span id="apiBase" class="api-base"></span>
       </header>
 

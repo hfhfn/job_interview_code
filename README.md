@@ -64,6 +64,7 @@ pwsh scripts/dev.ps1 -DryRun           # 只打印命令
 | MCP 演示页面 | http://127.0.0.1:18100/ |
 | MCP Server | http://127.0.0.1:18100/mcp |
 | DeepEval 看板 | http://127.0.0.1:18200/ |
+| agent-review 运行分析报告 | http://localhost:18082/report.html |
 | Langfuse 控制台 | http://localhost:13000（admin@agent-review.local / agent-review-local） |
 | PostgreSQL（docker） | `127.0.0.1:15432` |
 

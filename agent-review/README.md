@@ -15,6 +15,11 @@
   * 内置模拟微服务健康检查工具（`query_service_health`），Agent 可根据用户意图自主决定直接回答或触发工具查询后汇总结果。
 * **全链路可观测性（Langfuse v4）**
   * 集成 `langfuse.langchain.CallbackHandler`，自动记录每次请求的节点执行拓扑（`recall -> agent -> tools -> memorize`）、LLM 输入输出、工具调用详情、耗时及 Token 消耗，并关联 `user_id` 与 `session_id`。
+  * **生产化配置**：`environment` / `release` 标签区分环境与版本，`sample_rate` 控制采样率（生产建议 0.1~0.2，失败请求强制上报）。
+  * **业务分数**：每次请求后自动上报 `recall_count` / `tool_call_count` / `has_tool_call` / `request_success`，可在 Langfuse Dashboards 里画趋势和告警。
+  * **告警规则**：`scripts/setup_monitors.py` 一键创建 3 条 Monitor（P95 延迟、失败率、工具调用占比）。
+  * **LLM 自动评分**：`scripts/judge.py` 用大模型按「相关性 / 依据性 / 有用性」给最近对话打分并写回 Langfuse。
+  * **分析报告页**：`/report.html` 点击即生成，把 trace 数据翻译成初学者能看懂的结论与优化建议。
 * **记忆可观测与运维管理接口**
   * 提供独立的 RESTful 接口，支持按用户查询/语义检索已沉淀的长期记忆，以及删除过期或错误的记忆条目。
 
@@ -177,6 +182,104 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
 > Markdown 渲染使用本地 `frontend/vendor/` 下的 marked 与 DOMPurify，无外网 CDN 依赖；所有渲染结果均经 DOMPurify 消毒。
 
 > 前端默认使用 `u_1001` 作为初始用户 ID；两个方式下均无需登录，便于本地联调。
+
+---
+
+## 监控与告警（生产实践）
+
+本地演示项目把「生产环境怎么用 Langfuse」的四个层次都实现了。核心思路：
+**界面手动查 trace 只适合定位单次问题，大量对话时要让系统主动发现并推送问题。**
+
+| 层级 | 做什么 | 本项目实现 |
+| --- | --- | --- |
+| L1 采集 | 每次请求自动上报 trace | `app/main.py` 的 `CallbackHandler` |
+| L2 告警 | 指标超阈值自动通知 | `scripts/setup_monitors.py` |
+| L3 自动评分 | LLM 当裁判给回答打分 | `scripts/judge.py` |
+| L4 报告 | 把数据翻译成人话 | `/report.html` 分析报告页 |
+
+### 环境与采样配置
+
+在 `.env` 中：
+
+```text
+LANGFUSE_ENVIRONMENT=production   # 区分开发/生产，UI 里可按环境过滤
+LANGFUSE_RELEASE=$(git rev-parse --short HEAD)   # 定位「哪个版本引入的问题」
+LANGFUSE_SAMPLE_RATE=0.1          # 生产只采 10%，失败请求会强制上报
+```
+
+> 采样很重要：单条 trace 约 10~15 个 span，一天 10 万次请求就是 100 万+ 行。
+> 全量上报会让 ClickHouse 存储和 Langfuse 成本线性膨胀。
+
+### 业务分数
+
+`chat` 接口在每次请求后自动上报 4 个分数，回答的是「业务是否正常」：
+
+| 分数 | 类型 | 含义 | 异常说明 |
+| --- | --- | --- | --- |
+| `request_success` | 布尔 | 请求是否成功 | 均值 < 0.9 即失败率 > 10% |
+| `recall_count` | 数值 | 本轮召回记忆条数 | 长期为 0 说明检索失效或全是新用户 |
+| `tool_call_count` | 数值 | 本轮工具调用次数 | 异常高可能是死循环 |
+| `has_tool_call` | 布尔 | 本轮是否调用了工具 | 占比异常高同上 |
+
+### 告警规则
+
+```bash
+uv run python scripts/setup_monitors.py          # 创建 3 条规则
+uv run python scripts/setup_monitors.py --list   # 查看
+uv run python scripts/setup_monitors.py --delete # 删除
+```
+
+| 规则 | 条件 | 严重级别 |
+| --- | --- | --- |
+| P95 延迟过高 | 最近 1 小时 observation p95 延迟 > 8s | ALERT |
+| 请求失败率过高 | 最近 1 小时 `request_success` 均值 < 0.9 | ALERT |
+| 工具调用占比异常 | 最近 1 小时 `has_tool_call` 均值 > 0.8 | WARNING |
+
+> **通知渠道**：规则本身只负责判定，实际推送需要先在 Langfuse UI 的
+> `Settings → Integrations` 配置 Webhook（Slack / 飞书 / 钉钉均可）。
+>
+> **注意**：Langfuse 4.x 的 Monitors 只有 UI（tRPC）入口，没有公开 REST API，
+> 因此脚本直接写 `monitors` 表。生产环境更推荐在 UI 里配置。
+
+### LLM 自动评分
+
+```bash
+uv run python scripts/judge.py --limit 10        # 评最近 10 条
+uv run python scripts/judge.py --hours 72        # 只看最近 72 小时
+uv run python scripts/judge.py --dry-run         # 只打印不写回
+```
+
+评分维度（写入 Langfuse 后可在报告页看到）：
+
+| 分数 | 含义 | 偏低时的建议 |
+| --- | --- | --- |
+| `judge_relevance` | 回答是否切题 | 检查 system prompt 与工具描述 |
+| `judge_groundedness` | 是否基于上下文而非编造 | prompt 强调「只依据提供的信息作答」 |
+| `judge_helpfulness` | 是否具体可执行 | 补充步骤或示例 |
+
+### 分析报告页
+
+访问 <http://localhost:18082/report.html>，选择时间窗口后点击「生成报告」。
+**每次点击只查询一次**，不做后台轮询。
+
+报告包含 7 个部分：
+
+1. **总览** — 请求数、错误率、Token、缓存命中率、成本
+2. **诊断结论** — 自动生成的可执行建议（按严重程度排序）
+3. **耗时分布** — 各步骤 P50 / P95 / 最大值，带对比条形图
+4. **Token 消耗** — 找到「Token 大户」
+5. **业务指标** — 4 个业务分数的统计
+6. **最近请求** — 可复制 trace_id 到 Langfuse 深挖
+7. **术语说明** — 第一次看先读这节
+
+也可以直接用 URL 参数打开即生成：
+
+```text
+http://localhost:18082/report.html?hours=24&auto=1
+```
+
+> 报告数据直接来自 ClickHouse（`events_core` / `scores` / `events_full`），
+> 不依赖 Langfuse UI，因此可以嵌入任意内部看板。
 
 ---
 

@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     langfuse_secret_key: str = ""
     langfuse_host: str = "http://localhost:13000"
 
+    # ---------- Langfuse 生产化配置 ----------
+    # 环境标签：在 Langfuse UI 里按 environment 过滤（development / staging / production）
+    langfuse_environment: str = "development"
+    # 版本标签：建议填 git commit sha，便于定位「哪个版本引入的问题」
+    langfuse_release: str = "local-dev"
+    # 采样率 0.0~1.0：生产建议 0.1~0.2，避免 ClickHouse 存储与成本膨胀。
+    # 注意：错误/超时的请求会在代码里强制上报，不受此限制。
+    langfuse_sample_rate: float = 1.0
+
     cors_origins: str = (
         "http://localhost:18082,http://127.0.0.1:18082,"
         "http://localhost:5173,http://127.0.0.1:5173"
