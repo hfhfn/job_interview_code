@@ -58,7 +58,7 @@ MCP 让 Agent 能以统一协议发现并调用外部系统的工具，但当工
 
 | 文件 | 职责 |
 | --- | --- |
-| `mcp_server.py` | MCP Server 入口，定义 3 个工具并通过 `streamable-http` 暴露在 `127.0.0.1:8100/mcp` |
+| `mcp_server.py` | MCP Server 入口，定义 3 个工具并通过 `streamable-http` 暴露在 `127.0.0.1:18100/mcp` |
 | `auth.py` | JWT 签发/解析 + `require_permission` 鉴权装饰器 + 审批单校验 |
 | `db.py` | SQLite 建表、幂等种子数据、RBAC 权限查询、审计日志写入 |
 | `agent.py` | 演示用 Agent 客户端：签发用户 Token、规划工具调用、打印结果 |
@@ -321,17 +321,25 @@ python db.py
 ### 4. 启动 MCP Server
 
 ```bash
-python mcp_server.py
+uv run python mcp_server.py
 ```
 
-服务将以 `streamable-http` 传输方式监听 `http://127.0.0.1:8100/mcp`。
+服务将以 `streamable-http` 传输方式监听 `http://127.0.0.1:18100/mcp`。
 
-### 5. 运行演示 Agent
+同时提供 **Web 演示页面**，直接浏览器打开 <http://127.0.0.1:18100/> 即可：
+
+* 选择调用身份（小王 / 老张）与演示场景；
+* 实时展示「身份认证 → RBAC 校验 → 审批校验 → 工具执行」完整链路；
+* 底部列出最近 30 条审计日志。
+
+> 页面由 `web_ui.py` 通过 MCP Server 的 `custom_route` 注册，与 MCP 共用 18100 端口，不额外占用端口。
+
+### 5. 运行演示 Agent（命令行版）
 
 另开一个终端，保持 Server 运行：
 
 ```bash
-python agent.py
+uv run python agent.py
 ```
 
 Agent 会依次模拟以下 5 个场景：
@@ -352,7 +360,7 @@ Agent 会依次模拟以下 5 个场景：
 | --- | --- |
 | `ModuleNotFoundError: No module named 'mcp'` | 确认已激活虚拟环境并安装 `mcp[cli]` |
 | `No module named 'httpx2'` | `agent.py` 中 import 的是 `httpx2`，而依赖声明为 `httpx`，请统一为 `import httpx` 或安装对应包 |
-| 端口 8100 被占用 | 修改 `mcp_server.py` 末尾的 `port`，并同步修改 `agent.py` 的 `MCP_URL`（默认 8100，避开 agent-review 的 8000） |
+| 端口 18100 被占用 | 修改 `mcp_server.py` 末尾的 `port`，并同步修改 `agent.py` 的 `MCP_URL`（默认 18100，避开常用端口） |
 | 权限修改后仍被拒绝 | 确认修改的是 `rbac_mcp.db` 中的关联表，且角色 `is_enabled=1`、用户 `status='active'` |
 
 ---

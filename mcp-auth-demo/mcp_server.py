@@ -7,8 +7,12 @@ Version: 0.0.1
 from mcp.server.mcpserver import Context, MCPServer
 
 from auth import require_permission
+from web_ui import register_web_routes
 
 mcp = MCPServer("ITOps-MCP2-RBAC-DB-Server")
+
+# 注册演示页面与辅助 API（/、/api/users、/api/audit、/api/run）
+register_web_routes(mcp)
 
 
 @mcp.tool()
@@ -36,5 +40,5 @@ async def scale_deployment(deployment: str, replicas: int, ctx: Context) -> str:
 
 
 if __name__ == "__main__":
-    # 8100：避开 agent-review 使用的 8000
-    mcp.run(transport="streamable-http", host="127.0.0.1", port=8100)
+    # 18100：避开 8000/8080 等常用端口（agent-review 使用 18080）
+    mcp.run(transport="streamable-http", host="127.0.0.1", port=18100)

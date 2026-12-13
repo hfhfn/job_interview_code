@@ -51,6 +51,7 @@ frontend/.vite/
 .pytest_cache/
 .coverage
 htmlcov/
+.deepeval/
 
 # Milvus
 milvus_data/

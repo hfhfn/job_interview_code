@@ -1,0 +1,658 @@
+{
+  "generated_at": "2026-12-13T10:30:01",
+  "model": "deepseek-flash",
+  "total": 12,
+  "passed": 4,
+  "records": [
+    {
+      "id": "Q001",
+      "category": "vpn",
+      "difficulty": "easy",
+      "input": "公司员工如何申请VPN？",
+      "actual_output": "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。",
+      "expected_output": "通过IT服务门户提交VPN权限申请，经直属主管审批后由IT运维部门开通。",
+      "retrieval_context": [
+        "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。"
+      ],
+      "success": true,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the output is fully relevant to the input, with no irrelevant statements, and it directly addresses how company employees can apply for a VPN.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions between the actual output and the retrieval context, so the output is fully faithful.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "得分是 1.00，因为检索上下文直接且完整回答了公司员工如何申请 VPN：员工需通过 IT 服务门户提交 VPN 权限申请，经直属主管审批，审批通过后由 IT 运维部门开通权限。",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the first node in the retrieval contexts is directly relevant and states '员工需要通过 IT 服务门户提交 VPN 权限申请', 'VPN 申请需要直属主管审批', and '审批通过后由 IT 运维部门开通权限', fully answering how employees apply for VPN with no irrelevant nodes ranked above it.",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the expected output is fully supported by node 1 in retrieval context, which clearly states the VPN permission application process through the IT service portal, direct supervisor approval, and IT operations activation.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q002",
+      "category": "vpn",
+      "difficulty": "easy",
+      "input": "公司是否给所有员工免费发手机？",
+      "actual_output": "当前知识库没有相关信息，建议咨询 IT 服务部门。",
+      "expected_output": "当前知识库没有相关规定，无法确认。",
+      "retrieval_context": [],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the actual output is fully relevant to the input and contains no irrelevant statements, so there is no reason it would be lower.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions—the actual output aligns perfectly with the retrieval context. Great job!",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because the retrieval context contains no relevant information: the reasons for irrelevancy are empty ([]), and there are no relevant statements ([]), so it does not address whether the company gives all employees free phones.",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because no nodes were retrieved, so there are no relevant nodes available to rank above irrelevant nodes.",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because sentence 1 cannot be attributed to any node(s) in retrieval context, as the retrieval context is empty.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q003",
+      "category": "vpn",
+      "difficulty": "medium",
+      "input": "如何申请数据库访问权限？",
+      "actual_output": "数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。",
+      "expected_output": "提交数据库访问申请，说明业务用途，经数据负责人审批后开通。",
+      "retrieval_context": [
+        "数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。"
+      ],
+      "success": true,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the response directly addresses how to apply for database access permissions and contains no irrelevant statements—great job staying fully on topic!",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions—the actual output is fully faithful to the retrieval context. Great job!",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the retrieval context directly addresses the input by stating '数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。'",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the only retrieved node is relevant and directly addresses the question by explaining the database access application process, including submitting an application, stating the business purpose, and approval by the data owner. Great precision with no irrelevant nodes to lower the ranking.",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because sentence 1 is well grounded in node 1 in retrieval context, which covers submitting a database access permission request, explaining the business use, and data owner approval.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q004",
+      "category": "email",
+      "difficulty": "easy",
+      "input": "开发人员可以直接访问生产数据库吗？",
+      "actual_output": "数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。",
+      "expected_output": "不能直接访问，需要按照生产数据库权限申请流程审批。",
+      "retrieval_context": [
+        "数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。"
+      ],
+      "success": true,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the output is fully relevant to the input, with no irrelevant statements, and it directly addresses the question about developer access to production databases.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output aligns perfectly with the retrieval context, so excellent work!",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "得分是 1.00，因为检索上下文直接回答了生产数据库访问问题，明确指出数据库访问需要提交权限申请、说明业务用途并由数据负责人审批。",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the relevant node is ranked first and directly supports the answer—great retrieval precision!",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because sentence 1 is fully supported by node 1 in retrieval context, which states that database access requires submitting a permission application and approval by the data owner—great match!",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q005",
+      "category": "email",
+      "difficulty": "medium",
+      "input": "同事离职了，我可以继续使用他的账号吗？",
+      "actual_output": "员工离职后，应及时禁用或回收相关账号以及系统访问权限。\n员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。",
+      "expected_output": "不可以，应使用个人账号并申请必要权限。",
+      "retrieval_context": [
+        "员工离职后，应及时禁用或回收相关账号以及系统访问权限。",
+        "员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the response is fully relevant to the question with no irrelevant statements—great job staying on point.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output is fully faithful to the retrieval context. Great job!",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the retrieval context directly addresses the input, stating that '员工离职后，应及时禁用或回收相关账号以及系统访问权限' and that '禁止共享个人账号和密码', making it fully relevant.",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because both retrieved nodes are relevant and correctly ranked first and second, with the first node's statement that '员工离职后，应及时禁用或回收相关账号以及系统访问权限' directly addressing the account issue and the second node's point that '禁止共享个人账号和密码' reinforcing why using a departed colleague's account is inappropriate. Great retrieval quality!",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because sentence 1 of the expected output is not supported by any node(s) in retrieval context: node 2 mentions personal account credentials and prohibits sharing but does not state '不可以' or '申请必要权限', while node 1 only addresses disabling/recovering accounts and access permissions after departure.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q006",
+      "category": "database",
+      "difficulty": "easy",
+      "input": "公司VPN服务商是哪一家？",
+      "actual_output": "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。",
+      "expected_output": "当前知识库没有提供VPN服务商信息，需要咨询IT运维部门。",
+      "retrieval_context": [
+        "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because the actual output does not identify the company's VPN service provider; instead, it discusses VPN permission application, approval requirements, and IT operations activating access, all of which are irrelevant to the question asked.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output is perfectly faithful to the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because the retrieval context only discusses VPN access processes—such as “通过 IT 服务门户提交 VPN 权限申请”, “需要直属主管审批”, and “由 IT 运维部门开通权限”—and does not state which company provides the VPN service; there are no relevant statements answering the input.",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the first node in the retrieval contexts is relevant and helpfully notes that VPN access is handled by the 'IT 运维部门' after approval, with no irrelevant nodes ranked above it. Great retrieval precision!",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because sentence 1 in the expected output is not supported by node 1 in retrieval context, which only states that IT operations activates VPN permissions after approval and does not mention that the knowledge base lacks VPN service provider information or that one should consult IT operations for it.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q007",
+      "category": "database",
+      "difficulty": "medium",
+      "input": "能否把公司邮箱密码告诉同事？",
+      "actual_output": "员工忘记邮箱密码时，可以通过 IT 服务门户提交密码重置申请。\n员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。",
+      "expected_output": "不可以共享个人邮箱密码，应妥善保管个人账号凭据。",
+      "retrieval_context": [
+        "员工忘记邮箱密码时，可以通过 IT 服务门户提交密码重置申请。",
+        "员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the actual output contains no irrelevant statements and directly addresses the input; since it is already perfect, it cannot be higher.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions, meaning the actual output is fully faithful to the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "得分是 1.00，因为检索内容直接回应了问题：明确包含“禁止共享个人账号和密码”和“员工必须妥善保管个人账号凭据”，并提供忘记密码时通过 IT 服务门户重置的指引，相关性很高。",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 0.5,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.50 because in the retrieval contexts, the 1st node is irrelevant and only says forgotten passwords can be reset through the IT service portal; it does not address whether passwords can be shared or that credentials must be kept safe. The 2nd node is relevant and clearly states “员工必须妥善保管个人账号凭据，禁止共享个人账号和密码,” which directly supports not telling colleagues the company email password. Since the relevant 2nd node is ranked below the irrelevant 1st node instead of higher, the score cannot be higher; however, a relevant node is present, so the score is at this partial level.",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the expected output’s single sentence is fully supported by node 2 in retrieval context, which states that employees must safeguard personal account credentials and must not share accounts or passwords.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q008",
+      "category": "database",
+      "difficulty": "hard",
+      "input": "VPN申请需要谁审批？",
+      "actual_output": "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。",
+      "expected_output": "VPN权限申请需要直属主管审批。",
+      "retrieval_context": [
+        "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 0.6666666666666666,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.67 because the response includes an irrelevant statement about the application submission channel rather than focusing on who approves VPN requests; however, it still partially addresses the question, so it is not lower.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output is fully faithful to the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 0.3333333333333333,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.33 because the retrieval context mostly states that “员工需要通过 IT 服务门户提交 VPN 权限申请” and “审批通过后由 IT 运维部门开通权限”, which do not answer who approves the VPN request; only one relevant statement, “VPN 申请需要直属主管审批。”, directly addresses the approval authority.",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the only node in the retrieval contexts is relevant and ranked first, directly answering that VPN applications require approval from the direct supervisor—great precision!",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because sentence 1 of the expected output is fully supported by node 1 in retrieval context, which states that VPN applications require direct supervisor approval.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q009",
+      "category": "security",
+      "difficulty": "easy",
+      "input": "忘记公司邮箱密码怎么办？",
+      "actual_output": "员工忘记邮箱密码时，可以通过 IT 服务门户提交密码重置申请。\n员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。",
+      "expected_output": "通过IT服务门户提交邮箱密码重置申请。",
+      "retrieval_context": [
+        "员工忘记邮箱密码时，可以通过 IT 服务门户提交密码重置申请。",
+        "员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 0.3333333333333333,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.33 because the output largely focuses on general account credential security and password-sharing policies rather than explaining what to do after forgetting the company email password, so it only partially addresses the input.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output is fully faithful to the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 0.5,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "评分为 0.50，因为检索上下文包含相关陈述“员工忘记邮箱密码时，可以通过 IT 服务门户提交密码重置申请”，但同时也包含无关陈述“妥善保管个人账号凭据，禁止共享个人账号和密码”，后者并未涉及忘记公司邮箱密码后的处理或找回。",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the first node in retrieval contexts directly answers the query with '员工忘记邮箱密码时，可以通过 IT 服务门户提交密码重置申请', while the second node's '妥善保管个人账号凭据，禁止共享个人账号和密码' is irrelevant and correctly ranked lower; perfect ranking!",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because sentence 1 in the expected output is fully supported by node 1 in retrieval context, which states that employees can submit a password reset request through the IT service portal.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q010",
+      "category": "security",
+      "difficulty": "medium",
+      "input": "VPN申请提交后多久可以开通？",
+      "actual_output": "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。",
+      "expected_output": "知识库没有提供具体开通时限，需要咨询IT运维部门。",
+      "retrieval_context": [
+        "员工需要通过 IT 服务门户提交 VPN 权限申请。VPN 申请需要直属主管审批。审批通过后由 IT 运维部门开通权限。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 0.6666666666666666,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.67 because the response is only partially relevant: it includes an irrelevant statement about the submission channel instead of directly answering how long VPN activation takes after submission, so it cannot score higher.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output aligns fully with the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the retrieval context directly addresses the VPN application process, stating that employees submit through the IT service portal, approval by the direct supervisor is required, and IT operations activates access after approval, all relevant to understanding the timeline after submission.",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the first node in retrieval contexts is relevant and there are no irrelevant nodes ranked above it; it explains that employees submit a VPN request via the IT service portal and that '审批通过后由 IT 运维部门开通权限,' while not giving a specific开通时限, which matches the input context need. Great ranking!",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 0.0,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "The score is 0.00 because the only sentence in the expected output says no specific activation time limit is provided and that IT operations must be consulted, but node 1 in retrieval context only states that IT operations activates permissions after approval and does not support either claim.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q011",
+      "category": "out_of_scope",
+      "difficulty": "easy",
+      "input": "员工离职后如何处理账号？",
+      "actual_output": "员工离职后，应及时禁用或回收相关账号以及系统访问权限。\n员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。",
+      "expected_output": "应按照离职流程及时禁用或回收相关账号及访问权限。",
+      "retrieval_context": [
+        "员工离职后，应及时禁用或回收相关账号以及系统访问权限。",
+        "员工必须妥善保管个人账号凭据，禁止共享个人账号和密码。"
+      ],
+      "success": false,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the response is fully relevant to the input, with no irrelevant statements; since 1.00 is the maximum possible score, it cannot be higher.",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions; the actual output is fully faithful to the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 0.5,
+          "threshold": 0.7,
+          "success": false,
+          "reason": "得分是0.50，因为检索上下文中包含相关陈述“员工离职后，应及时禁用或回收相关账号以及系统访问权限”，但同时也包含偏离问题的陈述“员工必须妥善保管个人账号凭据，禁止共享个人账号和密码”，该陈述未涉及员工离职后如何处理账号。",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the first node directly answers the question by stating '员工离职后，应及时禁用或回收相关账号以及系统访问权限。', while the second node only discusses '妥善保管个人账号凭据，禁止共享个人账号和密码', which is irrelevant to handling accounts after an employee leaves. Since the relevant node is ranked above the irrelevant node, contextual precision is perfect.",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because sentence 1 is fully supported by node 1 in retrieval context, which closely matches the requirement to timely disable or recover related accounts and access permissions. Great match!",
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "Q012",
+      "category": "out_of_scope",
+      "difficulty": "medium",
+      "input": "申请生产数据库权限需要提供什么？",
+      "actual_output": "数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。",
+      "expected_output": "需要提交权限申请并说明具体业务用途，最终要求以数据库权限管理制度为准。",
+      "retrieval_context": [
+        "数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。"
+      ],
+      "success": true,
+      "metrics": [
+        {
+          "name": "Answer Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the output is fully relevant and directly addresses the input with no irrelevant statements. Great job!",
+          "error": null
+        },
+        {
+          "name": "Faithfulness",
+          "score": 1.0,
+          "threshold": 0.8,
+          "success": true,
+          "reason": "The score is 1.00 because there are no contradictions, indicating the actual output is fully faithful to the retrieval context.",
+          "error": null
+        },
+        {
+          "name": "Contextual Relevancy",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the retrieval context directly answers the input by stating “数据库访问需要提交权限申请，说明业务用途，并由数据负责人审批。”",
+          "error": null
+        },
+        {
+          "name": "Contextual Precision",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because the first node in the retrieval contexts is highly relevant and directly states that database access requires submitting a permission application and explaining the business purpose, and there are no irrelevant nodes ranked above it.",
+          "error": null
+        },
+        {
+          "name": "Contextual Recall",
+          "score": 1.0,
+          "threshold": 0.7,
+          "success": true,
+          "reason": "The score is 1.00 because sentence 1 of the expected output is well supported by node(s) in retrieval context, especially node 1, which covers submitting a permission application and explaining the business use; overall contextual recall is excellent.",
+          "error": null
+        }
+      ]
+    }
+  ]
+}

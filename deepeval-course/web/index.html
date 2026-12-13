@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DeepEval 评测看板</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --accent: #7c6cf0;
+    --ok: #35c77b;
+    --warn: #f0b429;
+    --bad: #ef5b5b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  main { padding: 16px 24px 40px; max-width: 1280px; margin: 0 auto; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card .label { font-size: 12px; color: var(--muted); }
+  .card .value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .card .value.ok { color: var(--ok); }
+  .card .value.bad { color: var(--bad); }
+  .card .hint { font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .panel h2 {
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 14px;
+    font-weight: 600;
+  }
+  .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--panel-2); }
+  .bar .seg-ok { background: var(--ok); }
+  .bar .seg-bad { background: var(--bad); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip.active { border-color: var(--accent); color: var(--text); background: rgba(124,108,240,.15); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--panel-2); }
+  tbody tr.open { background: var(--panel-2); }
+  .status {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 1px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .status.pass { color: var(--ok); border-color: rgba(53,199,123,.4); background: rgba(53,199,123,.1); }
+  .status.fail { color: var(--bad); border-color: rgba(239,91,91,.4); background: rgba(239,91,91,.1); }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .detail { background: var(--bg); border: 1px dashed var(--border); border-radius: 8px; padding: 12px; margin-top: 8px; }
+  .detail .row { margin-bottom: 10px; }
+  .detail .row:last-child { margin-bottom: 0; }
+  .detail .k { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .detail .v { white-space: pre-wrap; word-break: break-word; }
+  .metric { display: grid; grid-template-columns: 190px 64px minmax(0, 1fr); gap: 10px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .metric:last-child { border-bottom: none; }
+  .metric .score { font-family: var(--mono); font-weight: 600; }
+  .metric .score.ok { color: var(--ok); }
+  .metric .score.bad { color: var(--bad); }
+  .metric .reason { color: var(--muted); font-size: 12.5px; }
+  .empty { color: var(--muted); padding: 20px 0; }
+  .top-right { margin-left: auto; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>DeepEval 评测看板</h1>
+  <span class="sub">RAG 流程 · AnswerRelevancy / Faithfulness / Contextual Precision·Recall·Relevancy</span>
+  <span class="top-right" id="meta"></span>
+</header>
+
+<main>
+  <div class="cards" id="cards"></div>
+
+  <section class="panel">
+    <h2>通过率</h2>
+    <div class="bar" id="bar"></div>
+    <div class="muted mono" style="margin-top:8px" id="barHint"></div>
+  </section>
+
+  <section class="panel">
+    <h2>用例明细</h2>
+    <div class="filters" id="filters"></div>
+    <table>
+      <thead>
+        <tr><th style="width:70px">ID</th><th style="width:90px">分类</th><th style="width:70px">难度</th>
+            <th>问题</th><th style="width:90px">结果</th><th style="width:110px">最低分</th></tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let DATA = null;
+let FILTER = "all";
+const CAT_LABEL = { vpn: "VPN", email: "邮箱", database: "数据库", security: "安全", out_of_scope: "超范围" };
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+
+function minScore(rec) {
+  const scores = (rec.metrics || []).map(m => m.score).filter(v => typeof v === "number");
+  return scores.length ? Math.min(...scores) : null;
+}
+
+function renderCards() {
+  const total = DATA.total || 0;
+  const passed = DATA.passed || 0;
+  const rate = total ? (passed / total * 100) : 0;
+  const metricNames = [...new Set(DATA.records.flatMap(r => r.metrics.map(m => m.name)))];
+  const avg = {};
+  metricNames.forEach(n => {
+    const vals = DATA.records.flatMap(r => r.metrics.filter(m => m.name === n && typeof m.score === "number").map(m => m.score));
+    avg[n] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  });
+
+  $("meta").textContent = `生成于 ${DATA.generated_at} · 模型 ${DATA.model}`;
+  const avgCards = metricNames.map(n => {
+    const v = avg[n];
+    return `<div class="card">
+      <div class="label">${esc(n.replace("Metric", ""))}</div>
+      <div class="value ${v >= 0.7 ? "ok" : "bad"}">${v === null ? "—" : v.toFixed(2)}</div>
+      <div class="hint">平均分</div>
+    </div>`;
+  }).join("");
+
+  $("cards").innerHTML = `
+    <div class="card">
+      <div class="label">用例总数</div>
+      <div class="value">${total}</div>
+      <div class="hint">${esc(DATA.model)}</div>
+    </div>
+    <div class="card">
+      <div class="label">通过 / 未通过</div>
+      <div class="value ${passed === total ? "ok" : ""}">${passed} <span class="muted" style="font-size:16px">/ ${total - passed}</span></div>
+      <div class="hint">全部指标均达阈值才算通过</div>
+    </div>
+    <div class="card">
+      <div class="label">通过率</div>
+      <div class="value ${rate >= 80 ? "ok" : "bad"}">${rate.toFixed(1)}%</div>
+      <div class="hint">按用例计</div>
+    </div>` + avgCards;
+
+  const okPct = total ? passed / total * 100 : 0;
+  $("bar").innerHTML = `<div class="seg-ok" style="width:${okPct}%"></div><div class="seg-bad" style="width:${100 - okPct}%"></div>`;
+  $("barHint").textContent = `${passed} 通过 · ${total - passed} 未通过`;
+}
+
+function renderFilters() {
+  const cats = ["all", ...new Set(DATA.records.map(r => r.category))];
+  $("filters").innerHTML = cats.map(c =>
+    `<span class="chip ${c === FILTER ? "active" : ""}" data-cat="${esc(c)}">${c === "all" ? "全部" : (CAT_LABEL[c] || c)}</span>`
+  ).join("");
+  $("filters").querySelectorAll(".chip").forEach(el => {
+    el.onclick = () => { FILTER = el.dataset.cat; renderFilters(); renderTable(); };
+  });
+}
+
+function renderTable() {
+  const rows = DATA.records.filter(r => FILTER === "all" || r.category === FILTER);
+  if (!rows.length) {
+    $("tbody").innerHTML = `<tr><td colspan="6" class="muted">无数据</td></tr>`;
+    return;
+  }
+  $("tbody").innerHTML = rows.map(r => {
+    const ms = minScore(r);
+    return `<tr data-id="${esc(r.id)}">
+      <td class="mono">${esc(r.id)}</td>
+      <td>${esc(CAT_LABEL[r.category] || r.category)}</td>
+      <td class="muted">${esc(r.difficulty)}</td>
+      <td>${esc(r.input)}</td>
+      <td><span class="status ${r.success ? "pass" : "fail"}">${r.success ? "通过" : "未通过"}</span></td>
+      <td class="mono ${ms !== null && ms >= 0.7 ? "" : "muted"}">${ms === null ? "—" : ms.toFixed(2)}</td>
+    </tr>
+    <tr class="detail-row" style="display:none"><td colspan="6">${renderDetail(r)}</td></tr>`;
+  }).join("");
+
+  $("tbody").querySelectorAll("tr[data-id]").forEach(tr => {
+    tr.onclick = () => {
+      const detail = tr.nextElementSibling;
+      const open = detail.style.display !== "none";
+      detail.style.display = open ? "none" : "table-row";
+      tr.classList.toggle("open", !open);
+    };
+  });
+}
+
+function renderDetail(r) {
+  const metrics = (r.metrics || []).map(m => `
+    <div class="metric">
+      <div>${esc(m.name)}</div>
+      <div class="score ${m.success ? "ok" : "bad"}">${typeof m.score === "number" ? m.score.toFixed(2) : "—"}</div>
+      <div class="reason">${esc(m.reason || m.error || "")}</div>
+    </div>`).join("");
+
+  return `<div class="detail">
+    <div class="row"><div class="k">问题</div><div class="v">${esc(r.input)}</div></div>
+    <div class="row"><div class="k">期望答案</div><div class="v muted">${esc(r.expected_output)}</div></div>
+    <div class="row"><div class="k">RAG 实际输出</div><div class="v mono">${esc(r.actual_output)}</div></div>
+    <div class="row"><div class="k">检索上下文</div><div class="v muted mono">${esc((r.retrieval_context || []).join("\n"))}</div></div>
+    <div class="row"><div class="k">指标明细</div>${metrics || '<div class="muted">无</div>'}</div>
+  </div>`;
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/result");
+    DATA = await res.json();
+    if (DATA.error) {
+      $("tbody").innerHTML = `<tr><td colspan="6" class="muted">${esc(DATA.error)}</td></tr>`;
+      return;
+    }
+    renderCards();
+    renderFilters();
+    renderTable();
+  } catch (err) {
+    $("tbody").innerHTML = `<tr><td colspan="6" class="muted">加载失败：${esc(err.message)}</td></tr>`;
+  }
+}
+
+load();
+</script>
+</body>
+</html>

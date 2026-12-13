@@ -3,7 +3,7 @@ x-langfuse-env: &langfuse-env
   SALT: ${SALT:-971e433475b4c5b99a228c703a55de0a}
   ENCRYPTION_KEY: ${ENCRYPTION_KEY:-d4c3d5a049a159e95e829f1894525dcd85f27191180dfedfc01a8f7e1e924c4b}
   TELEMETRY_ENABLED: "false"
-  NEXTAUTH_URL: http://localhost:3000
+  NEXTAUTH_URL: http://localhost:13000
   CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
   CLICKHOUSE_URL: http://clickhouse:8123
   CLICKHOUSE_USER: clickhouse
@@ -28,6 +28,14 @@ x-langfuse-env: &langfuse-env
   LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
   LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
 
+# 端口约定（避开 3000/5432/8000 等常用端口）：
+#   PostgreSQL 15432 | Langfuse 13000 | MinIO 19090/19091
+# 镜像复用：PostgreSQL 统一使用 pgvector/pgvector:pg16（内置 vector 扩展），
+#          Redis 使用 redis:latest，MinIO 使用 minio/minio:latest，均为本地已有镜像。
+# Langfuse 整套服务为可选 profile：
+#   docker compose up -d                      # 仅 PostgreSQL
+#   docker compose --profile langfuse up -d   # 追加 Langfuse 全套
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -38,7 +46,7 @@ services:
       POSTGRES_PASSWORD: postgres_password
       POSTGRES_DB: agent_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:15432:5432"
     volumes:
       - ./.data/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -48,7 +56,8 @@ services:
       retries: 5
 
   langfuse-db-init:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
+    profiles: ["langfuse"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,6 +83,7 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:25.12
     container_name: agent_langfuse_clickhouse
+    profiles: ["langfuse"]
     restart: unless-stopped
     user: "101:101"
     environment:
@@ -91,8 +101,9 @@ services:
       start_period: 5s
 
   minio:
-    image: cgr.dev/chainguard/minio:latest
+    image: minio/minio:latest
     container_name: agent_langfuse_minio
+    profiles: ["langfuse"]
     restart: unless-stopped
     entrypoint: sh
     # 启动前确保 langfuse 桶存在
@@ -101,8 +112,8 @@ services:
       MINIO_ROOT_USER: minio
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_local_secret}
     ports:
-      - "9090:9000"
-      - "127.0.0.1:9091:9001"
+      - "127.0.0.1:19090:9000"
+      - "127.0.0.1:19091:9001"
     volumes:
       - ./.data/minio:/data
     healthcheck:
@@ -113,8 +124,9 @@ services:
       start_period: 2s
 
   redis:
-    image: redis:8.10
+    image: redis:latest
     container_name: agent_langfuse_redis
+    profiles: ["langfuse"]
     restart: unless-stopped
     environment:
       REDIS_AUTH: ${REDIS_AUTH:-redis_local_secret}
@@ -132,6 +144,7 @@ services:
   langfuse-web:
     image: docker.langfuse.com/langfuse/langfuse:4
     container_name: agent_langfuse_web
+    profiles: ["langfuse"]
     restart: unless-stopped
     depends_on:
       postgres:
@@ -145,11 +158,11 @@ services:
       minio:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:13000:3000"
     environment:
       <<: *langfuse-env
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-853365460d611bb179b1177bd0cc4403bd228872883fc90f0dd35adcb558f27e}
-      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9090
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:19090
       LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://minio:9000
       # 首次启动自动初始化（已存在则跳过）
       LANGFUSE_INIT_ORG_ID: ${LANGFUSE_INIT_ORG_ID:-agent-review-org}
@@ -166,6 +179,7 @@ services:
   langfuse-worker:
     image: docker.langfuse.com/langfuse/langfuse-worker:4
     container_name: agent_langfuse_worker
+    profiles: ["langfuse"]
     restart: unless-stopped
     depends_on:
       postgres:

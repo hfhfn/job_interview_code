@@ -11,22 +11,36 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # ---------- LLM（DeepSeek，OpenAI 兼容接口）----------
     llm_api_key: str
     llm_base_url: str = "https://api.deepseek.com"
     chat_model: str = "deepseek-flash"
 
-    ollama_base_url: str = "http://localhost:11434"
-    embedding_model: str = "bge-m3"
+    # ---------- 嵌入模型 ----------
+    # siliconflow：默认，走 OpenAI 兼容的远程接口
+    # ollama：本地离线方案，需先 ollama pull bge-m3
+    embedding_provider: str = "siliconflow"
     embedding_dims: int = 1024
 
-    database_url: str = "postgresql://postgres:postgres_password@localhost:5432/agent_db"
+    # SiliconFlow（OpenAI 兼容）
+    embedding_api_key: str = ""
+    embedding_base_url: str = "https://api.siliconflow.cn/v1"
+    embedding_model: str = "BAAI/bge-m3"
+
+    # Ollama（本地，保留作为可选项）
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_embedding_model: str = "bge-m3"
+
+    # ---------- 基础设施 ----------
+    database_url: str = "postgresql://postgres:postgres_password@localhost:15432/agent_db"
 
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
-    langfuse_host: str = "http://localhost:3000"
+    langfuse_host: str = "http://localhost:13000"
 
     cors_origins: str = (
-        "http://localhost:8000,http://127.0.0.1:8000,"
+        "http://localhost:18080,http://127.0.0.1:18080,"
+        "http://localhost:5173,http://127.0.0.1:5173"
     )
 
     @property

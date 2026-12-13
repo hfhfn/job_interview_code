@@ -2,7 +2,7 @@
 
 一个基于 **LangGraph + FastAPI + PostgreSQL (`pgvector`) + Langfuse** 构建的企业级 AI Agent 最小可行性架构（MVP）。
 
-本项目实现了一个**具备跨会话长期记忆与工具调用能力的个人技术顾问机器人**，采用 **DeepSeek** 作为推理大模型、本地 **Ollama (`bge-m3`)** 作为语义向量嵌入模型，打通了从“对话状态持久化”、“语义化长期记忆沉淀与召回”到“全链路可观测性追踪”的完整工程闭环。
+本项目实现了一个**具备跨会话长期记忆与工具调用能力的个人技术顾问机器人**，采用 **DeepSeek** 作为推理大模型、**SiliconFlow (`BAAI/bge-m3`)** 作为语义向量嵌入模型，打通了从“对话状态持久化”、“语义化长期记忆沉淀与召回”到“全链路可观测性追踪”的完整工程闭环。
 
 ---
 
@@ -39,7 +39,7 @@
     │     AsyncPostgresStore ("memories", user_id)                │
     └─────────────────────────────────────────────────────────────┘
            │
-           └──► [Langfuse CallbackHandler] ──► Langfuse UI (:3000)
+           └──► [Langfuse CallbackHandler] ──► Langfuse UI (:13000)
 
 ---
 
@@ -68,21 +68,23 @@
 * Docker & Docker Compose
 * Python `>= 3.12`
 * 包管理工具推荐 `uv`（也可使用标准 `pip`）
-* 可用的 **DeepSeek API Key**
-* 本地安装 **Ollama** 并拉取 `bge-m3` 向量模型：
+* 可用的 **DeepSeek API Key**（对话模型）
+* 可用的 **SiliconFlow API Key**（嵌入模型 `BAAI/bge-m3`）
 
-    ollama pull bge-m3
-
-### 2. 启动基础服务（PostgreSQL & Langfuse v4）
+### 2. 启动基础服务（PostgreSQL 必选，Langfuse 可选）
 
 在项目根目录下执行：
 
     docker compose up -d
 
-该命令会启动：
-* **PostgreSQL 16 (`pgvector`)**：监听 `localhost:5432`，应用库为 `agent_db`；同时自动创建 Langfuse v4 使用的 `langfuse_v4` 库，并删除不再需要的旧版 `langfuse_db`。
-* **ClickHouse / Redis / MinIO**：Langfuse v4 的事件存储、队列与对象存储。
-* **Langfuse Web + Worker**：Web UI 监听 `http://localhost:3000`，Worker 异步处理追踪数据。
+默认只启动：
+* **PostgreSQL 16 (`pgvector`)**：监听 `localhost:15432`，应用库为 `agent_db`。
+
+需要全链路追踪时，再追加 Langfuse v4 全套（ClickHouse / Redis / MinIO / Web / Worker，Web UI 监听 `http://localhost:13000`）：
+
+    docker compose --profile langfuse up -d
+
+Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉取镜像。
 
 所有持久化数据通过 bind mount 存放在项目内 `.data/` 目录（已加入 `.gitignore`），`docker compose down -v` 不会删除这些数据。
 
@@ -90,7 +92,7 @@
 
     docker compose ps
 
-> **从旧版 v2 升级**：如果本机已有旧的 `langfuse/langfuse:2` 容器占用 3000 端口，先移除它；旧版 `langfuse_db` 会在 `langfuse-db-init` 中被删除：
+> **从旧版 v2 升级**：如果本机已有旧的 `langfuse/langfuse:2` 容器占用 3000 端口（本项目改用 13000），先移除它；旧版 `langfuse_db` 会在 `langfuse-db-init` 中被删除：
 >
 >    `docker rm -f agent_langfuse`
 >    `docker compose up -d --remove-orphans`
@@ -115,37 +117,31 @@
     LLM_BASE_URL=https://api.deepseek.com
     CHAT_MODEL=deepseek-chat
     
-    # 本地 Ollama Embedding 配置（bge-m3 默认 1024 维）
-    OLLAMA_BASE_URL=http://localhost:11434
-    EMBEDDING_MODEL=bge-m3
+    # SiliconFlow Embedding 配置（OpenAI 兼容接口，bge-m3 默认 1024 维）
+    EMBEDDING_API_KEY=sk-your-siliconflow-api-key
+    EMBEDDING_BASE_URL=https://api.siliconflow.cn/v1
+    EMBEDDING_MODEL=BAAI/bge-m3
     EMBEDDING_DIMS=1024
     
     # PostgreSQL 连接串
-    DATABASE_URL=postgresql://postgres:postgres_password@localhost:5432/agent_db
+    DATABASE_URL=postgresql://postgres:postgres_password@localhost:15432/agent_db
     
     # Langfuse 密钥
     LANGFUSE_PUBLIC_KEY=pk-lf-xxxxxxxx
     LANGFUSE_SECRET_KEY=sk-lf-xxxxxxxx
-    LANGFUSE_HOST=http://localhost:3000
+    LANGFUSE_HOST=http://localhost:13000
     ```
 
 > **注意**：`bge-m3` 的输出向量维度为 `1024`。如果切换为其他 Embedding 模型，请同步修改 `EMBEDDING_DIMS` 为对应维度，并确保在首次建表前完成配置。
 
 ### 4. 安装依赖并启动 FastAPI 服务
 
-确保 `pyproject.toml` 中已包含 `langchain-ollama>=0.2.0`，然后创建虚拟环境并启动：
+使用 uv 同步依赖并启动（首次启动会自动在 PostgreSQL 中创建 checkpoints 与 store 向量表）：
 
-    # 创建并激活虚拟环境
-    uv venv
-    source .venv/bin/activate  # Windows: .venv\Scripts\activate
-    
-    # 安装项目依赖
-    uv pip install -e .
-    
-    # 启动服务（首次启动会自动在 PostgreSQL 中创建 checkpoints 与 store 向量表）
-    uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    uv sync
+    uvicorn app.main:app --host 127.0.0.1 --port 18080 --reload
 
-服务启动后，可访问 `http://localhost:8000/docs` 查看自动生成的 Swagger API 文档。
+服务启动后，可访问 `http://localhost:18080/docs` 查看自动生成的 Swagger API 文档。
 
 ### 5. 启动前端
 
@@ -155,7 +151,7 @@
 
 后端已通过 `StaticFiles` 托管前端，启动 FastAPI 后直接用浏览器打开：
 
-    http://localhost:8000/
+    http://localhost:18080/
 
 无需再启动任何前端进程，前端与 API 同源，不存在跨域问题。
 
@@ -163,9 +159,9 @@
 
     python -m http.server 5173 --directory frontend
 
-然后访问 `http://localhost:5173/`。页面会自动把 API 地址指向 `http://localhost:8000`，此时属于跨域请求，后端 CORS 已默认放行以下来源：
+然后访问 `http://localhost:5173/`。页面会自动把 API 地址指向 `http://localhost:18080`，此时属于跨域请求，后端 CORS 已默认放行以下来源：
 
-* `http://localhost:8000` / `http://127.0.0.1:8000`
+* `http://localhost:18080` / `http://127.0.0.1:18080`
 * `http://localhost:5173` / `http://127.0.0.1:5173`
 
 若前端换到其他端口或部署域名，请修改 `app/config.py` 中的 `cors_origins`（或通过环境变量 `CORS_ORIGINS`，逗号分隔）并重启后端。
@@ -192,7 +188,7 @@
 
 #### 第一步：在会话 1 中告知技术偏好（触发长期记忆沉淀）
 
-    curl -X POST "http://localhost:8000/api/v1/chat" \
+    curl -X POST "http://localhost:18080/api/v1/chat" \
       -H "Content-Type: application/json" \
       -d '{
         "user_id": "u_1001",
@@ -202,7 +198,7 @@
 
 #### 第二步：开启全新会话 2 验证跨会话记忆召回与工具调用
 
-    curl -X POST "http://localhost:8000/api/v1/chat" \
+    curl -X POST "http://localhost:18080/api/v1/chat" \
       -H "Content-Type: application/json" \
       -d '{
         "user_id": "u_1001",
@@ -213,23 +209,23 @@
 预期返回效果：
 * 响应体中的 `recalled_memories` 会召回刚才记录的 Python + FastAPI + PostgreSQL 偏好。
 * 回复内容会遵循该技术栈约束进行架构选型，同时调用 `query_service_health` 工具反馈 `billing-worker` 的当前状态（`Degraded`）。
-* 打开 `http://localhost:3000` 可在 **Tracing** 页面中查看本次请求的完整执行链路。
+* 打开 `http://localhost:13000` 可在 **Tracing** 页面中查看本次请求的完整执行链路。
 
 ### 2. 查询用户长期记忆 `GET /api/v1/memories/{user_id}`
 
 支持查看全部记忆，或通过 `query` 参数进行向量语义检索：
 
     # 查看用户 u_1001 的所有长期记忆
-    curl "http://localhost:8000/api/v1/memories/u_1001"
+    curl "http://localhost:18080/api/v1/memories/u_1001"
     
     # 按语义检索相关记忆
-    curl "http://localhost:8000/api/v1/memories/u_1001?query=后端技术栈"
+    curl "http://localhost:18080/api/v1/memories/u_1001?query=后端技术栈"
 
 ### 3. 删除指定长期记忆 `DELETE /api/v1/memories/{user_id}/{memory_key}`
 
 当记录了错误或过时的偏好时，可通过接口返回的 `key` 进行删除：
 
-    curl -X DELETE "http://localhost:8000/api/v1/memories/u_1001/<memory_key>"
+    curl -X DELETE "http://localhost:18080/api/v1/memories/u_1001/<memory_key>"
 
 ---
 
@@ -241,9 +237,9 @@
   * `langfuse` Python SDK 5.x 只通过 OpenTelemetry（`/api/public/otel/v1/traces`）上报，**服务端必须是 v3+**。旧版 v2 服务端没有该接口（返回 404），追踪会被静默丢弃，且 SDK 无法解析 v2 的 API 响应。本项目已升级为 Langfuse v4，请确认 `docker compose ps` 中 `langfuse-web` / `langfuse-worker` / `clickhouse` / `redis` / `minio` 均正常运行。
   * 确认 `.env` 中的 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` 是当前 v4 项目实际的 Key；若首次启动后修改过 `.env`，重建 Langfuse 数据卷或通过 UI 重新生成 Key。
 * **Chat 接口返回 500 / Embedding 404**
-  * 语义嵌入使用本地 Ollama 的 `bge-m3`，请确认 Ollama 已启动（`http://localhost:11434`）且已执行 `ollama pull bge-m3`。注意 Embedding 走 `OLLAMA_BASE_URL`，不要指向 DeepSeek 接口。
+  * 语义嵌入走 SiliconFlow 的 OpenAI 兼容接口（`EMBEDDING_BASE_URL` + `EMBEDDING_API_KEY`，模型 `BAAI/bge-m3`），与 DeepSeek 对话接口相互独立，请勿混用 Key。
 * **前端接口请求被浏览器拦截（CORS）**
-  * 同源方式（`http://localhost:8000/`）托管前端不会触发跨域；分离部署时请确认前端地址已加入 `app/config.py` 的 `cors_origins`（或环境变量 `CORS_ORIGINS`）。
+  * 同源方式（`http://localhost:18080/`）托管前端不会触发跨域；分离部署时请确认前端地址已加入 `app/config.py` 的 `cors_origins`（或环境变量 `CORS_ORIGINS`）。
 * **Docker Compose 初始化容器 `langfuse-db-init` 退出报错 (`exit 1`)**
   * 请检查 `langfuse-db-init` 服务是否配置了 `pg_isready` 循环等待及 `CREATE DATABASE langfuse_db;` 判断脚本；如修改过数据库密码，需执行 `docker compose down -v` 清理旧数据卷后重启。
 * **更改 Embedding 模型维度后向量写入/检索报错**

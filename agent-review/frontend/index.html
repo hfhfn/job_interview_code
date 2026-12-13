@@ -262,9 +262,9 @@
   <script src="vendor/marked.min.js"></script>
   <script src="vendor/purify.min.js"></script>
   <script>
-    // 同源部署（FastAPI 在 8000 端口托管本页面）时使用相对路径；
+    // 同源部署（FastAPI 在 18080 端口托管本页面）时使用相对路径；
     // 独立静态服务器（如 5173 端口）调试时自动指向本地后端。
-    const API_BASE = window.location.port === "8000" ? "" : "http://localhost:8000";
+    const API_BASE = window.location.port === "18080" ? "" : "http://localhost:18080";
     const $ = (id) => document.getElementById(id);
 
     const state = {

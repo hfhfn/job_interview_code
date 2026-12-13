@@ -14,7 +14,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from auth import issue_user_token
 
-MCP_URL = "http://127.0.0.1:8100/mcp"
+MCP_URL = "http://127.0.0.1:18100/mcp"
 
 
 @dataclass

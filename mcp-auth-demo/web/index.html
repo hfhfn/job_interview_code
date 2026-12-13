@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MCP 工具调用权限验证演示</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --accent: #4f8cff;
+    --ok: #35c77b;
+    --warn: #f0b429;
+    --bad: #ef5b5b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  main {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 24px 32px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .panel h2 {
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 10px;
+    font-weight: 600;
+  }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  select, input, button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid rgba(79,140,255,.35); border-color: var(--accent); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  button.primary:disabled { opacity: .55; cursor: progress; }
+  .user-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--panel-2);
+  }
+  .user-card .name { font-weight: 600; }
+  .user-card .meta { color: var(--muted); font-size: 12px; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    margin-left: 6px;
+  }
+  .chain { display: flex; flex-direction: column; gap: 10px; }
+  .step {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: var(--panel-2);
+  }
+  .step.ok { border-left-color: var(--ok); }
+  .step.warn { border-left-color: var(--warn); }
+  .step.bad { border-left-color: var(--bad); }
+  .step .title { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .step .value { white-space: pre-wrap; word-break: break-word; }
+  .result-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .status {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .status.success { color: var(--ok); border-color: rgba(53,199,123,.4); background: rgba(53,199,123,.1); }
+  .status.denied, .status.auth_failed, .status.rejected { color: var(--bad); border-color: rgba(239,91,91,.4); background: rgba(239,91,91,.1); }
+  .status.approval_required { color: var(--warn); border-color: rgba(240,180,41,.4); background: rgba(240,180,41,.1); }
+  .status.error { color: var(--bad); border-color: rgba(239,91,91,.4); }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; }
+  td.wrap { white-space: normal; word-break: break-word; }
+  .scroll { max-height: 320px; overflow: auto; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend span::before { content: "■ "; }
+  .legend .l-ok::before { color: var(--ok); }
+  .legend .l-warn::before { color: var(--warn); }
+  .legend .l-bad::before { color: var(--bad); }
+  .mt { margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MCP 工具调用权限验证</h1>
+  <span class="sub">JWT 身份认证 → RBAC 权限校验 → 高危操作审批</span>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>1. 选择调用身份</h2>
+    <div class="field">
+      <select id="userSelect"></select>
+    </div>
+    <div class="user-card" id="userCard"></div>
+
+    <div class="field mt">
+      <label for="scenarioSelect">2. 选择演示场景</label>
+      <select id="scenarioSelect"></select>
+    </div>
+    <div class="user-card" id="scenarioCard"></div>
+
+    <div class="field mt" id="approvalField" style="display:none">
+      <label for="approvalInput">审批单号（X-Approval-Ticket）</label>
+      <input id="approvalInput" value="APPROVED-2026" />
+    </div>
+
+    <button class="primary" id="runBtn">发起工具调用</button>
+    <div class="legend">
+      <span class="l-ok">成功</span>
+      <span class="l-warn">待审批</span>
+      <span class="l-bad">拒绝</span>
+    </div>
+  </section>
+
+  <div>
+    <section class="panel">
+      <h2>鉴权链路</h2>
+      <div id="result" class="empty">选择身份与场景后点击「发起工具调用」。</div>
+    </section>
+
+    <section class="panel mt">
+      <h2>审计日志 <span class="muted" style="text-transform:none;letter-spacing:0">（最近 30 条）</span></h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>时间</th><th>用户</th><th>工具</th><th>结果</th><th>耗时</th><th>详情</th></tr>
+          </thead>
+          <tbody id="auditBody">
+            <tr><td colspan="6" class="muted">加载中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const RESULT_LABEL = {
+  success: "执行成功",
+  denied: "权限拦截",
+  auth_failed: "认证失败",
+  approval_required: "需要人工审批",
+  rejected: "拒绝执行",
+  error: "执行异常",
+};
+const RESULT_CLASS = {
+  success: "ok",
+  denied: "bad",
+  auth_failed: "bad",
+  rejected: "bad",
+  error: "bad",
+  approval_required: "warn",
+};
+
+let USERS = [];
+let SCENARIOS = [];
+
+async function loadMeta() {
+  const res = await fetch("/api/users");
+  const data = await res.json();
+  USERS = data.users;
+  SCENARIOS = data.scenarios;
+
+  $("userSelect").innerHTML = USERS.map(u =>
+    `<option value="${u.id}">${u.display}（${u.username}）</option>`
+  ).join("");
+  $("scenarioSelect").innerHTML = SCENARIOS.map(s =>
+    `<option value="${s.id}">${s.label}</option>`
+  ).join("");
+
+  renderUser();
+  renderScenario();
+}
+
+function renderUser() {
+  const u = USERS.find(x => x.id === Number($("userSelect").value));
+  if (!u) return;
+  $("userCard").innerHTML =
+    `<div class="name">${u.display}<span class="badge">${u.role_name}</span></div>
+     <div class="meta mono">user_id=${u.id} · username=${u.username}</div>`;
+}
+
+function renderScenario() {
+  const s = SCENARIOS.find(x => x.id === Number($("scenarioSelect").value));
+  if (!s) return;
+  $("scenarioCard").innerHTML =
+    `<div class="name">${s.tool}<span class="badge">${s.expect}</span></div>
+     <div class="meta">${s.desc}</div>
+     <div class="meta mono">${JSON.stringify(s.args)}</div>`;
+  $("approvalField").style.display = s.approval ? "block" : "none";
+}
+
+function step(title, value, cls) {
+  return `<div class="step ${cls || ""}">
+      <div class="title">${title}</div>
+      <div class="value mono">${escapeHtml(value)}</div>
+    </div>`;
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+async function run() {
+  const u = USERS.find(x => x.id === Number($("userSelect").value));
+  const s = SCENARIOS.find(x => x.id === Number($("scenarioSelect").value));
+  if (!u || !s) return;
+
+  const btn = $("runBtn");
+  btn.disabled = true;
+  btn.textContent = "调用中…";
+
+  const approval = s.approval ? $("approvalInput").value.trim() : null;
+  const started = performance.now();
+
+  try {
+    const res = await fetch("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: u.id, tool: s.tool, args: s.args, approval,
+      }),
+    });
+    const data = await res.json();
+    const cls = RESULT_CLASS[data.status] || "";
+    const label = RESULT_LABEL[data.status] || data.status;
+
+    $("result").classList.remove("empty");
+    $("result").innerHTML = `
+      <div class="result-head">
+        <span class="status ${data.status}">${label}</span>
+        <span class="muted mono">${data.duration_ms} ms</span>
+        <span class="muted">${escapeHtml(u.display)} → ${escapeHtml(s.tool)}</span>
+      </div>
+      <div class="chain">
+        ${step("① 身份认证 · Authorization: Bearer &lt;JWT&gt;", `user_id=${u.id}, username=${u.username}`, "ok")}
+        ${step("② RBAC 权限校验 · 查询 user_roles → roles → role_permissions", s.tool === "read_auth_audit" && u.id === 1 ? "缺少 mcp:tool:read_auth_audit:read" : "通过", s.tool === "read_auth_audit" && u.id === 1 ? "bad" : "ok")}
+        ${s.tool === "scale_deployment" ? step("③ 高危审批校验 · X-Approval-Ticket", approval ? approval : "未携带审批单", approval ? "ok" : "warn") : ""}
+        ${step("④ 工具执行结果", data.content, cls)}
+      </div>`;
+
+    loadAudit();
+  } catch (err) {
+    $("result").classList.remove("empty");
+    $("result").innerHTML = `<div class="status error">调用失败</div><div class="mt mono">${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "发起工具调用";
+  }
+}
+
+async function loadAudit() {
+  try {
+    const res = await fetch("/api/audit");
+    const data = await res.json();
+    const logs = data.logs || [];
+    if (!logs.length) {
+      $("auditBody").innerHTML = `<tr><td colspan="6" class="muted">暂无记录</td></tr>`;
+      return;
+    }
+    $("auditBody").innerHTML = logs.map(l => `
+      <tr>
+        <td class="mono">${escapeHtml((l.created_at || "").replace("T", " ").slice(5, 19))}</td>
+        <td>${escapeHtml(l.username)}</td>
+        <td class="mono">${escapeHtml(l.tool_name)}</td>
+        <td><span class="status ${mapAudit(l.result)}">${escapeHtml(l.result)}</span></td>
+        <td class="mono">${l.duration_ms} ms</td>
+        <td class="wrap muted">${escapeHtml(l.detail || "")}</td>
+      </tr>`).join("");
+  } catch (err) {
+    $("auditBody").innerHTML = `<tr><td colspan="6" class="muted">加载失败：${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+function mapAudit(result) {
+  return ({ SUCCESS: "success", DENIED: "denied", APPROVAL_REQUIRED: "approval_required",
+            AUTH_FAILED: "auth_failed", ERROR: "error", NO_CONTEXT: "rejected" })[result] || "";
+}
+
+$("userSelect").addEventListener("change", renderUser);
+$("scenarioSelect").addEventListener("change", renderScenario);
+$("runBtn").addEventListener("click", run);
+
+loadMeta().then(loadAudit);
+</script>
+</body>
+</html>

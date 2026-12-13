@@ -3,14 +3,17 @@
     一键启动三个子项目的教学演示环境。
 
 .DESCRIPTION
-    - agent-review   : FastAPI 后端 + 同源前端，http://localhost:8000
-    - mcp-auth-demo  : MCP Server，http://127.0.0.1:8100/mcp（另开终端跑 agent.py 演示）
-    - deepeval-course: 无常驻服务，按需执行 uv run pytest / uv run python example01.py
+    - agent-review   : FastAPI 后端 + 同源前端，http://localhost:18080
+    - mcp-auth-demo  : MCP Server，http://127.0.0.1:18100/mcp（另开终端跑 agent.py 演示）
+    - deepeval-course: 评测看板 http://127.0.0.1:18200（需先跑评测，或加 -WithDeepEval）
 
     每个子项目使用各自独立的 uv 虚拟环境（各自目录下的 .venv 与 uv.lock）。
 
 .PARAMETER SkipDocker
-    跳过 docker compose（复用已启动的 PostgreSQL / Langfuse 等容器）。
+    跳过 docker compose（复用已启动的 PostgreSQL 等容器）。
+
+.PARAMETER WithLangfuse
+    额外启动 Langfuse 全套（profile: langfuse，需要本地已有镜像）。
 
 .PARAMETER DryRun
     只打印将要执行的命令，不实际启动。
@@ -22,6 +25,8 @@
 [CmdletBinding()]
 param(
     [switch]$SkipDocker,
+    [switch]$WithLangfuse,
+    [switch]$WithDeepEval,
     [switch]$DryRun
 )
 
@@ -68,12 +73,15 @@ if (-not $SkipDocker) {
 
 # ---------- 1. agent-review 依赖服务 ----------
 if (-not $SkipDocker) {
-    Write-Step '启动 agent-review 依赖容器（PostgreSQL/pgvector、Langfuse、MinIO、Redis）'
+    Write-Step '启动 agent-review 依赖容器（PostgreSQL/pgvector）'
     $compose = Join-Path $Root 'agent-review/docker-compose.yml'
+    $composeArgs = @('compose', '-f', $compose)
+    if ($WithLangfuse) { $composeArgs += @('--profile', 'langfuse') }
+    $composeArgs += @('up', '-d')
     if ($DryRun) {
-        Write-Host "    docker compose -f $compose up -d" -ForegroundColor DarkGray
+        Write-Host "    docker $($composeArgs -join ' ')" -ForegroundColor DarkGray
     } else {
-        & docker compose -f $compose up -d
+        & docker @composeArgs
         if ($LASTEXITCODE -ne 0) { throw 'docker compose up 失败' }
         Write-Host '    等待 PostgreSQL 就绪…' -ForegroundColor DarkGray
         for ($i = 0; $i -lt 30; $i++) {
@@ -93,35 +101,38 @@ Invoke-Cmd (Join-Path $Root 'agent-review') @('sync')
 Invoke-Cmd (Join-Path $Root 'mcp-auth-demo') @('sync')
 Invoke-Cmd (Join-Path $Root 'deepeval-course') @('sync')
 
-# ---------- 3. 检查 Ollama ----------
-Write-Step '检查 Ollama 嵌入模型 bge-m3'
-$ollamaOk = $false
-try {
-    $tags = Invoke-RestMethod -Uri 'http://localhost:11434/api/tags' -TimeoutSec 3
-    $ollamaOk = $tags.models.name -match 'bge-m3' | Select-Object -First 1
-} catch { }
-if (-not $ollamaOk) {
-    Write-Warn2 'Ollama 未运行或缺少 bge-m3，agent-review 启动时可能失败。请执行：ollama serve 与 ollama pull bge-m3'
+# ---------- 3. 检查 .env ----------
+Write-Step '检查 .env 配置'
+$missingEnv = @()
+foreach ($proj in @('agent-review', 'deepeval-course')) {
+    if (-not (Test-Path (Join-Path $Root "$proj/.env"))) { $missingEnv += $proj }
+}
+if ($missingEnv.Count -gt 0) {
+    Write-Warn2 ("缺少 .env：{0}，请复制对应目录下的 .env.example 并填入密钥" -f ($missingEnv -join ', '))
 }
 
 # ---------- 4. 启动常驻服务 ----------
 Write-Step '启动常驻服务（各开一个终端窗口）'
-Start-Window 'agent-review :8000' (Join-Path $Root 'agent-review') 'uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload'
-Start-Window 'mcp-auth-demo :8100' (Join-Path $Root 'mcp-auth-demo') 'uv run python mcp_server.py'
+Start-Window 'agent-review :18080' (Join-Path $Root 'agent-review') 'uv run uvicorn app.main:app --host 127.0.0.1 --port 18080 --reload'
+Start-Window 'mcp-auth-demo :18100' (Join-Path $Root 'mcp-auth-demo') 'uv run python mcp_server.py'
+
+if ($WithDeepEval) {
+    Write-Host '    DeepEval 评测会调用模型 API，耗时较长…' -ForegroundColor DarkGray
+    Start-Window 'deepeval-dashboard :18200' (Join-Path $Root 'deepeval-course') 'uv run python dashboard.py'
+}
 
 # ---------- 5. 输出访问信息 ----------
 Write-Step '就绪后的访问方式'
 @'
-    agent-review 前端/接口 : http://localhost:8000/
-    agent-review Swagger   : http://localhost:8000/docs
-    Langfuse 控制台        : http://localhost:3000
+    agent-review 前端/接口 : http://localhost:18080/
+    agent-review Swagger   : http://localhost:18080/docs
+    Langfuse 控制台        : http://localhost:13000（需 --WithLangfuse）
 
-    MCP 演示（另开终端，保持 Server 运行）：
-        cd mcp-auth-demo; uv run python agent.py
+    MCP 演示页面           : http://127.0.0.1:18100/（身份 / 场景 / 审计日志）
+    MCP 命令行演示         : cd mcp-auth-demo; uv run python agent.py
 
-    DeepEval 评测（按需执行）：
-        cd deepeval-course; uv run pytest
-        cd deepeval-course; uv run python example01.py
+    DeepEval 看板          : http://127.0.0.1:18200/（-WithDeepEval 启动）
+    DeepEval 仅跑评测      : cd deepeval-course; uv run python dashboard.py --run-only
 
     停止容器：
         docker compose -f agent-review/docker-compose.yml down
