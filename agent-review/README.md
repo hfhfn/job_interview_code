@@ -244,3 +244,17 @@ Langfuse 相关服务全部置于 `langfuse` profile 下，未启用时不会拉
   * 请检查 `langfuse-db-init` 服务是否配置了 `pg_isready` 循环等待及 `CREATE DATABASE langfuse_db;` 判断脚本；如修改过数据库密码，需执行 `docker compose down -v` 清理旧数据卷后重启。
 * **更改 Embedding 模型维度后向量写入/检索报错**
   * `AsyncPostgresStore` 在首次执行 `await store.setup()` 时会按 `EMBEDDING_DIMS` 固定创建向量列。若从 `1536` 维切换至 `bge-m3` 的 `1024` 维，需在测试环境中清理旧的 `store` 相关数据表后重启服务重建索引。
+
+---
+
+## 会话历史接口
+
+短期对话通过 LangGraph `AsyncPostgresSaver` 持久化在 PostgreSQL 的 `checkpoints` 表中，前端可据此恢复历史：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/threads?user_id=&limit=30` | 列出历史会话（含消息数、最后一条消息、更新时间） |
+| GET | `/api/v1/threads/{thread_id}/messages` | 读取指定会话的完整消息历史 |
+| DELETE | `/api/v1/threads/{thread_id}` | 删除指定会话（不影响长期记忆） |
+
+前端左侧「历史会话」列表点击即可切换并恢复上下文；「新建会话」只切换 thread_id，旧会话仍保留在列表中。

@@ -95,6 +95,39 @@
     .memory-item .del:hover { background: #fee2e2; }
     .empty { padding: 12px 0; color: #9ca3af; font-size: 12px; text-align: center; }
 
+    /* ---------- 会话列表 ---------- */
+    .thread-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+    .thread-item {
+      padding: 8px 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: #fafafa;
+      font-size: 12px;
+      line-height: 1.45;
+      cursor: pointer;
+    }
+    .thread-item:hover { background: #f1f5f9; }
+    .thread-item.active { border-color: #2563eb; background: #eff6ff; }
+    .thread-item .tid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #374151;
+    }
+    .thread-item .preview {
+      margin-top: 4px;
+      color: #6b7280;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .thread-item .del { padding: 0 4px; background: none; color: #9ca3af; font-size: 12px; }
+    .thread-item .del:hover { color: #dc2626; background: none; }
+
     /* ---------- 主区域 ---------- */
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
@@ -221,6 +254,14 @@
       </label>
       <div class="row">
         <button id="newThread" class="row" style="flex:1">＋ 新建会话</button>
+      </div>
+
+      <div class="section-title">
+        <span>历史会话</span>
+        <button id="refreshThreads">刷新</button>
+      </div>
+      <div id="threadList" class="thread-list">
+        <div class="empty">暂无历史会话</div>
       </div>
 
       <div class="section-title">
@@ -381,6 +422,7 @@
         setMarkdown(pending, data.reply);
         attachMeta(pending, data);
         loadMemories();
+        loadThreads();
       } catch (err) {
         pending.className = "msg error";
         pending.textContent = "请求失败：" + err.message;
@@ -388,6 +430,109 @@
         state.sending = false;
         $("sendBtn").disabled = false;
         $("messageInput").focus();
+      }
+    }
+
+    // ---------- 历史会话 ----------
+    async function loadThreads() {
+      try {
+        const list = await api("/api/v1/threads?limit=30");
+        renderThreads(list);
+      } catch (err) {
+        const box = $("threadList");
+        box.textContent = "";
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "加载会话失败：" + err.message;
+        box.appendChild(empty);
+      }
+    }
+
+    function renderThreads(list) {
+      const box = $("threadList");
+      box.textContent = "";
+      if (!list.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "暂无历史会话";
+        box.appendChild(empty);
+        return;
+      }
+      list.forEach((item) => {
+        const el = document.createElement("div");
+        el.className = "thread-item" + (item.thread_id === state.threadId ? " active" : "");
+
+        const head = document.createElement("div");
+        head.className = "tid";
+        const name = document.createElement("span");
+        name.textContent = item.thread_id;
+        const del = document.createElement("button");
+        del.className = "del";
+        del.title = "删除该会话";
+        del.textContent = "✕";
+        del.addEventListener("click", (event) => {
+          event.stopPropagation();
+          deleteThread(item.thread_id);
+        });
+        head.appendChild(name);
+        head.appendChild(del);
+        el.appendChild(head);
+
+        const preview = document.createElement("div");
+        preview.className = "preview";
+        preview.textContent = item.last_message || "（空会话）";
+        el.appendChild(preview);
+
+        el.addEventListener("click", () => switchThread(item.thread_id));
+        box.appendChild(el);
+      });
+    }
+
+    async function switchThread(threadId) {
+      state.threadId = threadId;
+      $("threadId").value = threadId;
+      persist();
+      $("messages").textContent = "";
+      await loadThreadMessages(threadId);
+      loadThreads();
+    }
+
+    async function loadThreadMessages(threadId) {
+      try {
+        const history = await api("/api/v1/threads/" + encodeURIComponent(threadId) + "/messages");
+        $("messages").textContent = "";
+        if (!history.length) {
+          appendMessage("assistant", "该会话暂无消息。");
+          return;
+        }
+        history.forEach((msg) => {
+          if (msg.role === "user") {
+            appendMessage("user", msg.content);
+          } else if (msg.role === "tool") {
+            appendMessage("assistant", "工具返回：" + msg.content, false);
+          } else if (msg.content && msg.content.trim()) {
+            appendMessage("assistant", msg.content, true);
+          }
+        });
+      } catch (err) {
+        appendMessage("assistant", "加载历史失败：" + err.message);
+      }
+    }
+
+    async function deleteThread(threadId) {
+      if (!confirm("删除会话 " + threadId + " ？长期记忆不受影响。")) return;
+      try {
+        await api("/api/v1/threads/" + encodeURIComponent(threadId), { method: "DELETE" });
+        if (threadId === state.threadId) {
+          state.threadId = newThreadId();
+          $("threadId").value = state.threadId;
+          persist();
+          $("messages").textContent = "";
+          appendMessage("assistant", "已开启新会话。");
+        }
+        loadThreads();
+      } catch (err) {
+        alert("删除失败：" + err.message);
       }
     }
 
@@ -470,12 +615,21 @@
         state.userId = $("userId").value.trim() || "anonymous";
         persist();
         loadMemories();
+        // 换用户后开启独立会话，避免把上一个用户的历史混进来
+        state.threadId = newThreadId();
+        $("threadId").value = state.threadId;
+        persist();
+        $("messages").textContent = "";
+        loadThreads();
       });
 
       $("threadId").addEventListener("change", () => {
-        state.threadId = $("threadId").value.trim() || newThreadId();
-        $("threadId").value = state.threadId;
-        persist();
+        const next = $("threadId").value.trim() || newThreadId();
+        if (next !== state.threadId) {
+          switchThread(next);
+        } else {
+          $("threadId").value = state.threadId;
+        }
       });
 
       $("newThread").addEventListener("click", () => {
@@ -484,7 +638,10 @@
         persist();
         $("messages").textContent = "";
         appendMessage("assistant", "已开启新会话。此前沉淀的长期记忆仍会在新会话中自动召回。");
+        loadThreads();
       });
+
+      $("refreshThreads").addEventListener("click", loadThreads);
 
       $("chatForm").addEventListener("submit", (event) => {
         event.preventDefault();
@@ -511,10 +668,9 @@
         });
       });
 
-      appendMessage(
-        "assistant",
-        "你好，我是你的技术架构顾问。可以告诉我你的技术栈偏好、项目约束，或让我查询微服务健康状况。",
-      );
+      // 页面加载：恢复当前会话的历史消息，并加载历史会话列表
+      loadThreadMessages(state.threadId);
+      loadThreads();
       checkHealth();
       loadMemories();
       setInterval(checkHealth, 15000);

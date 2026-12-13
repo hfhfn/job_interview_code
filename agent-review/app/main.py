@@ -84,6 +84,7 @@ async def lifespan(app: FastAPI):
 
         app.state.pool = pool
         app.state.store = store
+        app.state.checkpointer = checkpointer
         app.state.agent = build_agent_graph(checkpointer=checkpointer, store=store)
 
         yield
@@ -116,6 +117,20 @@ class ChatResponse(BaseModel):
 class MemoryItem(BaseModel):
     key: str
     value: dict[str, Any]
+
+
+class ThreadSummary(BaseModel):
+    thread_id: str
+    user_id: str | None = None
+    message_count: int = 0
+    last_message: str = ""
+    updated_at: str | None = None
+
+
+class ThreadMessage(BaseModel):
+    role: str
+    content: str
+    tool_calls: list[dict[str, Any]] = []
 
 
 # ================= API 路由 =================
@@ -188,6 +203,128 @@ async def delete_user_memory(user_id: str, memory_key: str, request: Request):
     store: AsyncPostgresStore = request.app.state.store
     await store.adelete(("memories", user_id), memory_key)
     return {"status": "deleted", "key": memory_key}
+
+
+# ================= 会话（thread）历史 =================
+def _checkpoint_meta(state) -> tuple[str | None, str | None]:
+    """从 checkpoint 中取出 user_id 与更新时间。"""
+    meta = getattr(state, "metadata", None) or {}
+    cfg = getattr(state, "config", None) or {}
+    configurable = cfg.get("configurable", {}) if isinstance(cfg, dict) else {}
+    user_id = meta.get("user_id") or configurable.get("user_id")
+    checkpoint = getattr(state, "checkpoint", None) or {}
+    updated_at = checkpoint.get("ts") or meta.get("updated_at")
+    return user_id, updated_at
+
+
+@app.get("/api/v1/threads", response_model=list[ThreadSummary])
+async def list_threads(request: Request, user_id: str | None = None, limit: int = 30):
+    """列出已持久化的会话（短期记忆），用于前端会话列表与历史恢复。"""
+    checkpointer: AsyncPostgresSaver = request.app.state.checkpointer
+
+    # 直接查询 checkpoints 表获取去重后的 thread_id，避免逐条扫描
+    pool: AsyncConnectionPool = request.app.state.pool
+    async with pool.connection() as conn:
+        if user_id:
+            rows = await conn.execute(
+                """
+                SELECT thread_id, MAX(checkpoint_id) AS latest
+                  FROM checkpoints
+                 WHERE metadata->>'user_id' = %s
+                 GROUP BY thread_id
+                 ORDER BY latest DESC
+                 LIMIT %s
+                """,
+                (user_id, limit),
+            )
+        else:
+            rows = await conn.execute(
+                """
+                SELECT thread_id, MAX(checkpoint_id) AS latest
+                  FROM checkpoints
+                 GROUP BY thread_id
+                 ORDER BY latest DESC
+                 LIMIT %s
+                """,
+                (limit,),
+            )
+        thread_rows = await rows.fetchall()
+
+    summaries: list[ThreadSummary] = []
+    for row in thread_rows:
+        thread_id = row["thread_id"]
+        state = await checkpointer.aget_tuple({"configurable": {"thread_id": thread_id}})
+        if state is None:
+            continue
+        messages = (state.checkpoint.get("channel_values", {}) or {}).get("messages", []) or []
+        text_messages = [m for m in messages if getattr(m, "content", "")]
+        last = str(text_messages[-1].content) if text_messages else ""
+        uid, updated_at = _checkpoint_meta(state)
+        summaries.append(
+            ThreadSummary(
+                thread_id=thread_id,
+                user_id=uid,
+                message_count=len(text_messages),
+                last_message=last[:80],
+                updated_at=updated_at,
+            )
+        )
+    return summaries
+
+
+@app.get("/api/v1/threads/{thread_id}/messages", response_model=list[ThreadMessage])
+async def get_thread_messages(thread_id: str, request: Request):
+    """读取指定会话的完整对话历史（从 checkpoint 恢复）。"""
+    checkpointer: AsyncPostgresSaver = request.app.state.checkpointer
+    state = await checkpointer.aget_tuple({"configurable": {"thread_id": thread_id}})
+    if state is None:
+        return []
+
+    messages = (state.checkpoint.get("channel_values", {}) or {}).get("messages", []) or []
+    result: list[ThreadMessage] = []
+    for msg in messages:
+        msg_type = getattr(msg, "type", "")
+        content = getattr(msg, "content", "")
+        if isinstance(content, list):
+            # 多模态或分段内容，拼接文本部分
+            content = "".join(
+                part.get("text", "") if isinstance(part, dict) else str(part) for part in content
+            )
+        if msg_type == "human":
+            role = "user"
+        elif msg_type == "ai":
+            role = "assistant"
+        elif msg_type == "tool":
+            role = "tool"
+        else:
+            role = msg_type or "assistant"
+
+        tool_calls = getattr(msg, "tool_calls", None) or []
+        if not str(content).strip() and not tool_calls:
+            continue
+
+        result.append(
+            ThreadMessage(
+                role=role,
+                content=str(content),
+                tool_calls=[
+                    {"name": tc.get("name"), "args": tc.get("args")}
+                    for tc in tool_calls
+                ],
+            )
+        )
+    return result
+
+
+@app.delete("/api/v1/threads/{thread_id}")
+async def delete_thread(thread_id: str, request: Request):
+    """删除指定会话的全部 checkpoint（不影响长期记忆）。"""
+    pool: AsyncConnectionPool = request.app.state.pool
+    async with pool.connection() as conn:
+        await conn.execute("DELETE FROM checkpoint_writes WHERE thread_id = %s", (thread_id,))
+        await conn.execute("DELETE FROM checkpoint_blobs WHERE thread_id = %s", (thread_id,))
+        await conn.execute("DELETE FROM checkpoints WHERE thread_id = %s", (thread_id,))
+    return {"status": "deleted", "thread_id": thread_id}
 
 
 # 托管前端单页应用：直接访问 http://localhost:18080/ 即可打开（同源，无跨域问题）
