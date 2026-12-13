@@ -208,8 +208,10 @@ function renderOverview(ov, label) {
       ${kpi("总 Token", fmt(tok.total), `输入 ${fmt(tok.input)} · 输出 ${fmt(tok.output)}`)}
       ${kpi("缓存命中率", cacheRate.toFixed(1) + "%",
             `${fmt(tok.cached)} 个 token 命中缓存`, cacheRate >= 20 ? "ok" : "warn")}
-      ${kpi("总成本", ov.total_cost > 0 ? "$" + ov.total_cost.toFixed(4) : "未配置价格",
-            ov.total_cost > 0 ? "按模型单价估算" : "Langfuse 无 deepseek-flash 价格表", "muted")}
+      ${kpi("总成本", ov.total_cost > 0
+              ? "$" + ov.total_cost.toFixed(6) + `<span style="font-size:14px;font-weight:400;color:var(--muted)"> ≈ ¥${(ov.total_cost * 6.7).toFixed(4)}</span>`
+              : "未配置价格",
+            ov.total_cost > 0 ? "按 DeepSeek 官方价 × 汇率换算" : "请运行 scripts/setup_pricing.py", "muted")}
     </div>
   </section>`;
 }
@@ -285,6 +287,7 @@ function renderTokens(list, ov) {
       <td class="num">${fmt(x.output)}</td>
       <td class="num">${fmt(x.reasoning)}</td>
       <td class="num"><b>${fmt(x.total)}</b></td>
+      <td class="num">${x.cost > 0 ? "$" + x.cost.toFixed(6) : "—"}</td>
       <td class="bar-cell"><div class="bar"><span style="width:${share}%"></span></div></td>
     </tr>`;
   }).join("");
@@ -298,7 +301,7 @@ function renderTokens(list, ov) {
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th>步骤</th><th>模型</th><th>调用</th><th>输入</th><th>缓存</th><th>输出</th><th>推理</th><th>合计</th><th>占比</th>
+          <th>步骤</th><th>模型</th><th>调用</th><th>输入</th><th>缓存</th><th>输出</th><th>推理</th><th>合计</th><th>成本</th><th>占比</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>

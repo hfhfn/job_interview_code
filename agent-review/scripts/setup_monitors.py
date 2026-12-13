@@ -96,8 +96,8 @@ MONITORS = [
         "alert": 8.0,        # 秒
         "warning": 5.0,
         "severity": "ALERT",
-        "no_data": json.dumps({"behavior": "NO_DATA"}),
-        "renotify": json.dumps({"cooldownMs": 30 * MINUTE_MS}),
+        "no_data": json.dumps({"mode": "SUBSTITUTE_ZERO"}),
+        "renotify": json.dumps({"mode": "EVERY", "intervalMinutes": 30}),
         "tags": ["agent-review", "latency"],
     },
     {
@@ -113,8 +113,8 @@ MONITORS = [
         "alert": 0.9,
         "warning": 0.95,
         "severity": "ALERT",
-        "no_data": json.dumps({"behavior": "NO_DATA"}),
-        "renotify": json.dumps({"cooldownMs": 30 * MINUTE_MS}),
+        "no_data": json.dumps({"mode": "SUBSTITUTE_ZERO"}),
+        "renotify": json.dumps({"mode": "EVERY", "intervalMinutes": 30}),
         "tags": ["agent-review", "error-rate"],
     },
     {
@@ -130,8 +130,8 @@ MONITORS = [
         "alert": 0.8,
         "warning": 0.7,
         "severity": "WARNING",
-        "no_data": json.dumps({"behavior": "NO_DATA"}),
-        "renotify": json.dumps({"cooldownMs": 30 * MINUTE_MS}),
+        "no_data": json.dumps({"mode": "SUBSTITUTE_ZERO"}),
+        "renotify": json.dumps({"mode": "EVERY", "intervalMinutes": 30}),
         "tags": ["agent-review", "tool-loop"],
     },
 ]

@@ -241,6 +241,37 @@ uv run python scripts/setup_monitors.py --delete # 删除
 > **注意**：Langfuse 4.x 的 Monitors 只有 UI（tRPC）入口，没有公开 REST API，
 > 因此脚本直接写 `monitors` 表。生产环境更推荐在 UI 里配置。
 
+### 模型价格配置
+
+Langfuse 需要模型价格表才能计算成本。DeepSeek 官方价是「人民币 / 百万 token」，
+Langfuse 用「美元 / token」，脚本会自动换算：
+
+```bash
+uv run python scripts/setup_pricing.py              # 按 6.70 汇率配置
+uv run python scripts/setup_pricing.py --rate 7.1   # 自定义汇率
+uv run python scripts/setup_pricing.py --list       # 查看
+uv run python scripts/setup_pricing.py --delete     # 删除
+```
+
+已配置的官方价格（CNY / 百万 tokens）：
+
+| 模型 | 类型 | 空闲时段 | 高峰时段 |
+| --- | --- | ---: | ---: |
+| deepseek-flash | 输入（缓存命中） | 0.02 | 0.04 |
+| deepseek-flash | 输入（未命中） | 1 | 2 |
+| deepseek-flash | 输出 | 4 | 8 |
+| deepseek-v4-pro | 输入（缓存命中） | 0.15 | 0.30 |
+| deepseek-v4-pro | 输入（未命中） | 4.5 | 9 |
+| deepseek-v4-pro | 输出 | 13.5 | 27 |
+
+> **重要限制**：Langfuse 的 pricing tier 只支持按 usage 数量或
+> `model_parameters` / `metadata` 分档，**不支持按时间段自动切换**。
+> 因此默认档位用「高峰价」（偏保守估算）；若请求 metadata 带
+> `peak_period=off_peak`，则按空闲价计算。
+>
+> **必须清缓存**：Langfuse 会把「模型匹配结果」（含「未找到」）缓存到 Redis。
+> 新增价格后若不清缓存，成本会一直是 0。脚本已自动处理这一点。
+
 ### LLM 自动评分
 
 ```bash

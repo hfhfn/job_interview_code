@@ -159,7 +159,8 @@ def token_breakdown(hours: int) -> list[dict[str, Any]]:
             sum(usage_details['input'])                AS input_tokens,
             sum(usage_details['output'])               AS output_tokens,
             sum(usage_details['input_cache_read'])     AS cached_tokens,
-            sum(usage_details['output_reasoning'])     AS reasoning_tokens
+            sum(usage_details['output_reasoning'])     AS reasoning_tokens,
+            sum(total_cost)                            AS cost
         FROM events_core
         WHERE start_time >= {_hours_ago(hours)}
           AND type = 'GENERATION'
@@ -182,6 +183,7 @@ def token_breakdown(hours: int) -> list[dict[str, Any]]:
             "cached": cached,
             "reasoning": reasoning,
             "total": inp + out + cached + reasoning,
+            "cost": round(float(r.get("cost") or 0), 8),
         })
     return result
 
@@ -440,6 +442,7 @@ def generate_report(hours: int = 24) -> dict[str, Any]:
             "p50 / p95": "50% / 95% 的请求耗时低于该值。P95 比平均值更能反映「最慢的那批用户」。",
             "token": "大模型计费单位。输入、输出、缓存命中、推理 token 分开统计。",
             "缓存命中": "相同前缀的 prompt 被模型缓存，这部分 token 有折扣，命中率越高越省钱。",
-            "cost": "金额依赖 Langfuse 的模型价格表；未配置价格时显示 0，只能比较 token 数。",
+            "cost": "金额按 DeepSeek 官方价（人民币/百万 token）× 汇率换算为美元。"
+                    "默认使用高峰时段价格（偏保守）；空闲时段约为其一半。",
         },
     }
